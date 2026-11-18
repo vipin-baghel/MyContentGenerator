@@ -1,0 +1,11 @@
+id: stoic_marble
+label: Stoic marble
+prompt: >-
+  {subject}, classical marble statue, dramatic chiaroscuro lighting, dark
+  background, cinematic, shallow depth of field, film grain, highly detailed
+negative: "text, letters, words, typography, caption, watermark, logo, signature, frame, border, blurry, lowres, jpeg artifacts, deformed, extra fingers"
+subjects_hint: statues, columns, carved stone, ancient architecture
+palette: { text: "#F5F1E8", accent: "#D4A64A", scrim: "#000000" }
+type: { font: quote, case: sentence, align: center, scrim: radial }
+motion: { kenburns: slow_in, grain: 0.25, vignette: true }
+moods: [stoic, calm, serious, wisdom]

@@ -1,0 +1,70 @@
+{% extends "base.html" %}
+{% block title %}New batch · MyContentGenerator{% endblock %}
+{% macro output_options() %}
+  <fieldset class="row">
+    <label class="check"><input type="checkbox" name="formats" value="post" checked> Posts</label>
+    <label class="check"><input type="checkbox" name="formats" value="reel" checked> Reels</label>
+    <label>Reel framing
+      <select name="framing">
+        <option value="none">none — the quote alone</option>
+        <option value="light" selected>light — hook, quote, CTA</option>
+        <option value="full">full — hook, build-up, quote, CTA</option>
+      </select>
+    </label>
+    <label>Reel target (s)
+      <input type="number" name="reel_length" min="15" max="55" step="1" placeholder="25">
+    </label>
+  </fieldset>
+  <label>Batch name <span class="hint">(optional)</span>
+    <input type="text" name="name" placeholder="e.g. week-44-discipline">
+  </label>
+{% endmacro %}
+{% block content %}
+<h1>New batch</h1>
+<div class="tabs" data-tabs>
+  <button type="button" class="tab active" data-tab="provided">My own quotes</button>
+  <button type="button" class="tab" data-tab="suggested">Suggest quotes for me</button>
+</div>
+
+<section class="panel" data-panel="provided">
+  <p class="lead">Type or paste the exact quotes, one per line. Each is locked as typed: it appears word for
+    word in the image, the reel's text and the voiceover. End a line with <code>— Name</code> to show an attribution.</p>
+  <form method="post" action="/new/provided" class="stack">
+    <label>Quotes
+      <textarea name="quotes" rows="8" required placeholder="Discipline is choosing what you want most over what you want now.
+The pain of discipline weighs ounces; the pain of regret weighs tons — Jim Rohn"></textarea>
+    </label>
+    {{ output_options() }}
+    <button class="button primary" type="submit">Lock quotes</button>
+  </form>
+</section>
+
+<section class="panel" data-panel="suggested" hidden>
+  <p class="lead">Claude or Antigravity writes candidate quotes for a theme. You pick (and can edit) the ones to make.
+    Suggested lines are never attributed to anyone.</p>
+  <form method="post" action="/new/suggested" class="stack">
+    <label>Theme <input type="text" name="theme" required placeholder="discipline over motivation"></label>
+    <fieldset class="row">
+      <label>Tone <input type="text" name="tone" placeholder="stoic, calm, aggressive…"></label>
+      <label>Audience <input type="text" name="audience" placeholder="optional"></label>
+      <label>How many <input type="number" name="count" min="1" max="50" value="12"></label>
+    </fieldset>
+    <label>Avoid <span class="hint">(comma-separated)</span><input type="text" name="avoid" placeholder="hustle, grind"></label>
+    <fieldset class="backends">
+      <legend>Written by</legend>
+      {% for p in providers %}
+      <label class="check backend">
+        <input type="radio" name="provider" value="{{ p.name }}" {% if p.default %}checked{% endif %} {% if not p.ready %}disabled{% endif %}>
+        <strong>{{ p.label }}</strong>
+        <span class="hint">{{ "ready" if p.ready else p.detail }} · bills {{ p.bills }}</span>
+      </label>
+      {% else %}
+      <p class="bad small">mcg-content could not be asked which backends work; check Settings.</p>
+      <input type="hidden" name="provider" value="claude_cli">
+      {% endfor %}
+    </fieldset>
+    {{ output_options() }}
+    <button class="button primary" type="submit">Suggest quotes</button>
+  </form>
+</section>
+{% endblock %}

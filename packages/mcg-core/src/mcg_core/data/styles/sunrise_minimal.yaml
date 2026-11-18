@@ -1,0 +1,11 @@
+id: sunrise_minimal
+label: Minimal sunrise
+prompt: >-
+  {subject}, minimal composition, soft sunrise light, pastel sky, lots of
+  negative space, calm, clean, fine art photography
+negative: "text, letters, words, typography, caption, watermark, logo, signature, frame, border, blurry, lowres, jpeg artifacts, deformed, extra fingers, clutter"
+subjects_hint: horizons, a single tree, still water, open sky, soft hills
+palette: { text: "#1D1D1F", accent: "#C8553D", scrim: "#FFFFFF" }
+type: { font: quote, case: sentence, align: center, scrim: radial, shadow: false }
+motion: { kenburns: drift }
+moods: [gentle, hope, new beginnings, calm, spiritual]

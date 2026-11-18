@@ -1,0 +1,16 @@
+# Z-Image Turbo, from ComfyUI's own "Text to Image (Z-Image-Turbo)" blueprint:
+# 8 steps, cfg 1, res_multistep/simple, AuraFlow shift 3, zeroed negative.
+# Uses only models already in C:\AI (PRD 7.2).
+id: zimage_turbo
+template: zimage_turbo.api.json
+multiple_of: 16
+bind:
+  prompt: { node: "27", input: "text" }
+  seed: { node: "3", input: "seed" }
+  width: { node: "13", input: "width" }
+  height: { node: "13", input: "height" }
+output_node: "9"
+models:
+  - diffusion_models/z_image_turbo_int8_convrot.safetensors
+  - text_encoders/qwen_3_4b_fp8_mixed.safetensors
+  - vae/ae.safetensors

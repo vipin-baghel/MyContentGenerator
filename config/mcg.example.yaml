@@ -1,0 +1,35 @@
+# Copy to config/mcg.yaml (picked up automatically) and change what you need.
+# Every key and its default: packages/mcg-core/src/mcg_core/config.py
+
+brand:
+  handle: "@yourhandle"
+  watermark: { enabled: true, position: bottom_center, opacity: 0.7 }
+  # fonts: { quote: "config/fonts/MyFont.ttf", body: "", accent: "" }
+
+llm:
+  provider: claude_cli          # claude_cli | antigravity_cli
+  model: claude-sonnet-5-5
+  effort: medium
+
+content:
+  candidates: 12
+  formats: [post, reel]
+  caption:
+    max_hashtags: 5
+    cta: "Follow {handle} for daily motivation."
+  reel:
+    target_s: 25                # 15–55; every reel stays under 60 s
+    framing: light              # none | light | full
+
+tts:
+  voice: am_michael
+  speed: 0.95
+
+comfyui:
+  workflow: zimage_turbo        # zimage_turbo | sd15
+
+post:
+  size: [1080, 1350]
+
+# paths:                        # defaults: C:\AI\comfyui\ComfyUI_windows_portable and C:\AI\kokoro
+#   local_ai_dir: "C:\AI"

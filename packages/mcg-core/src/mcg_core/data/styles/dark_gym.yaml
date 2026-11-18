@@ -1,0 +1,11 @@
+id: dark_gym
+label: Dark gym
+prompt: >-
+  {subject}, gritty gym interior, hard rim light, sweat and chalk dust in the
+  air, moody low key lighting, cinematic photography, high contrast
+negative: "text, letters, words, typography, caption, watermark, logo, signature, frame, border, blurry, lowres, jpeg artifacts, deformed, extra fingers, cartoon"
+subjects_hint: barbells, boxing gloves, a lone athlete, chalk, ropes, a heavy bag
+palette: { text: "#FFFFFF", accent: "#E63946", scrim: "#000000" }
+type: { font: accent, case: upper, align: center, scrim: full }
+motion: { kenburns: alternate, grain: 0.35, vignette: true }
+moods: [aggressive, gym, discipline, grind]

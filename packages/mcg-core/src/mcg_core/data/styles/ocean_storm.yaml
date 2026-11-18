@@ -1,0 +1,11 @@
+id: ocean_storm
+label: Ocean storm
+prompt: >-
+  {subject}, stormy ocean, towering waves, dramatic clouds, lightning on the
+  horizon, powerful, cinematic, photorealistic
+negative: "text, letters, words, typography, caption, watermark, logo, signature, frame, border, blurry, lowres, jpeg artifacts, deformed, extra fingers"
+subjects_hint: lighthouses, cliffs, a ship, waves breaking on rocks
+palette: { text: "#FFFFFF", accent: "#90E0EF", scrim: "#000000" }
+type: { font: accent, case: upper, align: center, scrim: full }
+motion: { kenburns: alternate, grain: 0.2, vignette: true }
+moods: [resilience, adversity, strength, aggressive]

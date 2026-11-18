@@ -1,0 +1,165 @@
+{% extends "base.html" %}
+{% block title %}{{ view.name }} · MyContentGenerator{% endblock %}
+{% macro backend_select(name="provider") %}
+  <label>Written by
+    <select name="{{ name }}">
+      <option value="">default</option>
+      {% for p in providers %}<option value="{{ p.name }}" {% if not p.ready %}disabled{% endif %}>{{ p.label }}</option>{% endfor %}
+    </select>
+  </label>
+{% endmacro %}
+{% block content %}
+<div class="head-row">
+  <div>
+    <h1>{{ view.name }}</h1>
+    <div class="meta">
+      {% if view.batch %}
+      <span class="pill">{{ view.batch.mode }}</span>
+      {% if view.batch.theme %}<span>theme: {{ view.batch.theme }}</span>{% endif %}
+      {% if view.batch.tone %}<span>tone: {{ view.batch.tone }}</span>{% endif %}
+      <span>{{ view.batch.formats|join(" + ") }}</span>
+      <span>framing: {{ view.batch.framing }}</span>
+      <span>reel target {{ view.batch.reel_target_s|round|int }} s</span>
+      {% endif %}
+      <span class="pill stage-{{ view.stage }}">{{ view.stage_label }}</span>
+    </div>
+  </div>
+</div>
+{% if view.problem %}<pre class="flash bad">{{ view.problem }}</pre>{% endif %}
+
+{% for job in active %}
+<div class="running-banner" data-follow="{{ job.id }}">
+  <div><strong>{{ job.label }}</strong> is running… <a href="/jobs/{{ job.id }}">open the run</a></div>
+  <pre class="log small" data-log></pre>
+</div>
+{% endfor %}
+
+{# ---- Mode B: pick ------------------------------------------------------ #}
+{% if view.candidates and not view.selection %}
+<section class="panel">
+  <h2>Pick the quotes to make</h2>
+  <p class="lead">Tick the ones you want. You can reword any of them before locking — your wording is then locked
+    exactly. Or tick a few and ask for more like them.</p>
+  <form method="post" action="/batch/{{ view.name }}/select">
+    <div class="grid candidates">
+      {% for c in view.candidates.candidates|reverse %}
+      <div class="card candidate">
+        <div class="cand-head">
+          <label class="check"><input type="checkbox" name="pick" value="{{ c.n }}"> <span class="num">#{{ c.n }}</span></label>
+          <span class="pill">round {{ c.round }}</span>
+          {% for f in c.fits %}<span class="pill">{{ f }}</span>{% endfor %}
+        </div>
+        <textarea name="text_{{ c.n }}" rows="3">{{ c.text }}</textarea>
+        <div class="meta small">
+          {% if c.tone %}<span>{{ c.tone|join(", ") }}</span>{% endif %}
+          <span class="risk-{{ c.cliche_risk }}">cliché risk {{ c.cliche_risk }}</span>
+        </div>
+        {% if c.angle %}<div class="hint">{{ c.angle }}</div>{% endif %}
+        {% if c.resembles_known %}<div class="warn small">⚑ resembles: {{ c.resembles_known }}</div>{% endif %}
+        {% if c.history_match %}<div class="warn small">⚑ close to one posted {{ c.history_match.used_on }}: “{{ c.history_match.text }}”</div>{% endif %}
+        {% if c.attribution_stripped %}<div class="warn small">⚑ an attribution was removed</div>{% endif %}
+      </div>
+      {% endfor %}
+    </div>
+    <div class="actions sticky">
+      <fieldset class="row">
+        <label class="check"><input type="checkbox" name="formats" value="post" {% if "post" in view.batch.formats %}checked{% endif %}> Posts</label>
+        <label class="check"><input type="checkbox" name="formats" value="reel" {% if "reel" in view.batch.formats %}checked{% endif %}> Reels</label>
+        <button class="button primary" type="submit">Lock ticked quotes</button>
+      </fieldset>
+      <fieldset class="row">
+        <label>More <input type="number" name="count" value="6" min="1" max="30" class="narrow"></label>
+        <label>Direction <input type="text" name="note" placeholder="shorter, punchier, less cliché…"></label>
+        {{ backend_select() }}
+        <button class="button" type="submit" formaction="/batch/{{ view.name }}/more" {% if active %}disabled{% endif %}>More (like the ticked ones)</button>
+      </fieldset>
+    </div>
+  </form>
+</section>
+{% elif view.batch and view.batch.mode == "suggested" and not view.candidates and not active %}
+<p class="empty">No candidates yet — the suggestion run may have failed. See <a href="/jobs">Runs</a>.</p>
+{% endif %}
+
+{# ---- locked quotes and planning --------------------------------------- #}
+{% if view.selection %}
+<section class="panel">
+  <h2>Locked quotes</h2>
+  <ol class="locked">
+    {% for q in view.selection.quotes %}
+    <li><span class="lock" title="locked: never reworded">🔒</span> {{ q.text }}{% if q.attribution %} <span class="hint">— {{ q.attribution }}</span>{% endif %}
+      {% if q.source == "suggested_edited" %}<span class="pill">edited</span>{% endif %}
+      {% if q.history_match %}<span class="warn small">⚑ close to one posted {{ q.history_match.used_on }}</span>{% endif %}
+    </li>
+    {% endfor %}
+  </ol>
+  <form method="post" action="/batch/{{ view.name }}/plan" class="row">
+    <label>Framing
+      <select name="framing">
+        <option value="">keep ({{ view.batch.framing }})</option>
+        <option value="none">none</option><option value="light">light</option><option value="full">full</option>
+      </select>
+    </label>
+    <label>Reel target (s) <input type="number" name="reel_length" min="15" max="55" class="narrow" placeholder="{{ view.batch.reel_target_s|round|int }}"></label>
+    {{ backend_select() }}
+    {% if view.pieces %}<label class="check"><input type="checkbox" name="force" value="1"> re-plan all</label>{% endif %}
+    <button class="button {{ 'primary' if view.stage == 'plan' }}" type="submit" {% if active %}disabled{% endif %}>
+      {% if view.stage == "plan" %}Plan {{ view.selection.quotes|length - view.pieces|length }} piece(s){% else %}Plan{% endif %}
+    </button>
+  </form>
+</section>
+{% endif %}
+
+{# ---- pieces ------------------------------------------------------------ #}
+{% if view.pieces %}
+<section class="panel">
+  <div class="head-row">
+    <h2>Pieces</h2>
+    <form method="post" action="/batch/{{ view.name }}/produce">
+      <button class="button {{ 'primary' if view.stage == 'produce' }}" type="submit" {% if active %}disabled{% endif %}>
+        {% if view.stage == "done" %}Produce again{% else %}Produce all{% endif %}
+      </button>
+    </form>
+  </div>
+  <div class="grid cards">
+    {% for p in view.pieces %}
+    <a class="card piece-card" href="/batch/{{ view.name }}/piece/{{ p.id }}">
+      <div class="thumbs two">
+        {% if p.post_slides %}<img src="/media/{{ view.name }}/{{ p.post_slides[0] }}" alt="post">{% endif %}
+        {% if p.cover %}<img src="/media/{{ view.name }}/{{ p.cover }}" alt="reel cover">{% endif %}
+        {% if not p.post_slides and not p.cover %}<div class="thumb-empty">not produced yet</div>{% endif %}
+      </div>
+      <div class="card-body">
+        <div class="quote">“{{ p.piece.quote.text }}”</div>
+        <div class="meta small">
+          <span class="pill gates-{{ p.piece.provenance.gates }}">gates {{ p.piece.provenance.gates }}</span>
+          <span>{{ p.piece.style_preset }}</span>
+          {% if p.piece.post %}<span>post: {{ p.piece.post.kind }}</span>{% endif %}
+          {% if p.piece.reel %}<span>reel ~{{ p.piece.reel.estimated_s|round|int }} s</span>{% endif %}
+          {% if p.exported %}<span class="pill stage-done">exported</span>{% endif %}
+        </div>
+      </div>
+    </a>
+    {% endfor %}
+  </div>
+</section>
+{% endif %}
+
+{% if view.summary %}
+<section class="panel">
+  <h2>Last production</h2>
+  <table class="table">
+    <tr><th>Piece</th><th>Status</th><th>Reel</th><th>Contrast</th><th>Notes</th></tr>
+    {% for p in view.summary.pieces %}
+    <tr>
+      <td>{{ p.piece_id }}</td><td><span class="pill st-{{ p.status }}">{{ p.status }}</span></td>
+      <td>{{ "%.1f s"|format(p.reel_s) if p.reel_s else "—" }}</td>
+      <td>{{ "%.1f:1"|format(p.min_contrast) if p.min_contrast else "—" }}</td>
+      <td class="small">{{ p.reason }} {{ p.notes|join("; ") }}</td>
+    </tr>
+    {% endfor %}
+  </table>
+  <p class="hint">Finished {{ view.summary.finished_at }} · ComfyUI {{ view.summary.comfyui or "not used" }} ·
+    upload-ready files in <code>{{ view.path }}\export</code></p>
+</section>
+{% endif %}
+{% endblock %}

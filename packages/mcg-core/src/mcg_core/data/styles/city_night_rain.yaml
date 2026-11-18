@@ -1,0 +1,11 @@
+id: city_night_rain
+label: City night rain
+prompt: >-
+  {subject}, rainy city at night, neon reflections on wet streets, bokeh,
+  cinematic, moody blue and orange tones, photorealistic
+negative: "text, letters, words, typography, caption, watermark, logo, signature, frame, border, blurry, lowres, jpeg artifacts, deformed, extra fingers, readable signs"
+subjects_hint: empty streets, a figure with an umbrella, rooftops, car lights, windows
+palette: { text: "#FFFFFF", accent: "#4CC9F0", scrim: "#000000" }
+type: { font: body, case: sentence, align: center, scrim: full }
+motion: { kenburns: slow_in, grain: 0.2, vignette: true }
+moods: [business, hustle, ambition, solitude, focus]

@@ -1,0 +1,7 @@
+# Every text file is LF, in the repository and in a checkout.
+* text=auto eol=lf
+*.sh text eol=lf
+*.ttf binary
+*.otf binary
+*.png binary
+*.jpg binary

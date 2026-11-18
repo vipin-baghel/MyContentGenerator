@@ -1,0 +1,11 @@
+id: lone_figure_landscape
+label: Lone figure, vast landscape
+prompt: >-
+  {subject}, a small lone figure in a vast landscape, epic scale, golden hour,
+  atmospheric haze, cinematic wide shot, photorealistic
+negative: "text, letters, words, typography, caption, watermark, logo, signature, frame, border, blurry, lowres, jpeg artifacts, deformed, extra fingers, crowd"
+subjects_hint: mountain ridges, deserts, cliffs, endless roads, fog valleys
+palette: { text: "#FFFFFF", accent: "#FFD166", scrim: "#000000" }
+type: { font: quote, case: sentence, align: center, scrim: bottom }
+motion: { kenburns: slow_out, grain: 0.1 }
+moods: [perseverance, solitude, journey, calm, ambition]

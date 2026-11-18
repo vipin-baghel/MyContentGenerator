@@ -1,0 +1,15 @@
+# SD1.5 (Counterfeit-V3.0, illustrated look): the fallback that MyManhuaGenerator
+# already measured on this GPU (~16 s for 30 steps at 512x768).
+id: sd15
+template: sd15.api.json
+multiple_of: 8
+max_pixels: 393216
+bind:
+  prompt: { node: "6", input: "text" }
+  negative: { node: "7", input: "text" }
+  seed: { node: "3", input: "seed" }
+  width: { node: "5", input: "width" }
+  height: { node: "5", input: "height" }
+output_node: "9"
+models:
+  - checkpoints/Counterfeit-V3.0_fix_fp16.safetensors

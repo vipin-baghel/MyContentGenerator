@@ -1,0 +1,49 @@
+; Enforces the dependency rules of PRD section 4.2.
+;
+; mcg_content and mcg_produce never import each other: they communicate only
+; through piece.json on disk. Run with: lint-imports --config .importlinter
+
+[importlinter]
+root_packages =
+    mcg_core
+    mcg_content
+    mcg_produce
+    mcg_web
+include_external_packages = True
+
+[importlinter:contract:halves]
+name = Content and produce sit above core and never see each other
+type = independence
+modules =
+    mcg_content
+    mcg_produce
+
+[importlinter:contract:core-is-independent]
+name = mcg_core imports neither half
+type = forbidden
+source_modules =
+    mcg_core
+forbidden_modules =
+    mcg_content
+    mcg_produce
+    mcg_web
+
+[importlinter:contract:content-has-no-media-stack]
+name = mcg_content never imports a media dependency
+type = forbidden
+source_modules =
+    mcg_content
+forbidden_modules =
+    numpy
+    soundfile
+    kokoro_onnx
+    websocket
+
+[importlinter:contract:web-imports-neither-half]
+name = mcg_web drives both halves as subprocesses and imports neither
+type = forbidden
+source_modules =
+    mcg_web
+forbidden_modules =
+    mcg_content
+    mcg_produce

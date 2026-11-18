@@ -1,0 +1,23 @@
+# Phrases that mark a caption, hook or CTA as generic filler (PRD 6.7).
+# One per line, matched case-insensitively as whole phrases. # comments ignored.
+in today's fast-paced world
+unlock your potential
+unlock your full potential
+rise and grind
+level up your life
+embark on a journey
+it's not about the destination
+the secret sauce
+game changer
+game-changer
+let that sink in
+read that again
+hustle culture
+no excuses, just results
+believe in yourself and all that you are
+your vibe attracts your tribe
+dive deep
+delve into
+tapestry
+in the realm of
+a testament to

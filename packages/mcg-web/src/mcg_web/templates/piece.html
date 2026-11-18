@@ -1,0 +1,146 @@
+{% extends "base.html" %}
+{% block title %}{{ piece.piece_id }} · MyContentGenerator{% endblock %}
+{% block content %}
+<p class="crumbs"><a href="/batch/{{ view.name }}">← {{ view.name }}</a></p>
+<div class="head-row">
+  <div>
+    <h1>{{ piece.piece_id }}</h1>
+    <div class="meta">
+      <span class="pill gates-{{ piece.provenance.gates }}">gates {{ piece.provenance.gates }}</span>
+      <span>style {{ piece.style_preset }}</span>
+      <span>{{ piece.provenance.backend }} · {{ piece.provenance.model }}</span>
+      {% if pv.exported %}<span class="pill stage-done">exported</span>{% endif %}
+    </div>
+  </div>
+  <form method="post" action="/batch/{{ view.name }}/piece/{{ piece.piece_id }}/produce">
+    <button class="button primary" type="submit" {% if active %}disabled{% endif %}>Produce this piece</button>
+  </form>
+</div>
+
+{% for job in active %}
+<div class="running-banner" data-follow="{{ job.id }}">
+  <div><strong>{{ job.label }}</strong> is running… <a href="/jobs/{{ job.id }}">open the run</a></div>
+  <pre class="log small" data-log></pre>
+</div>
+{% endfor %}
+
+<div class="quote-locked"><span class="lock">🔒</span> “{{ piece.quote.text }}”{% if piece.quote.attribution %} <span class="hint">— {{ piece.quote.attribution }}</span>{% endif %}
+  <div class="hint">Locked: it appears word for word everywhere and cannot be edited here.</div>
+</div>
+{% if piece.provenance.gate_notes %}
+<ul class="notes">{% for n in piece.provenance.gate_notes %}<li class="{{ 'bad' if n.startswith('fail') else 'warn' }}">{{ n }}</li>{% endfor %}</ul>
+{% endif %}
+
+<div class="split">
+  {# ---------------- media ---------------- #}
+  <div class="media-col">
+    {% if piece.post %}
+    <h2>Post <span class="hint">({{ piece.post.kind }}, {{ piece.post.size[0] }}×{{ piece.post.size[1] }})</span></h2>
+    {% if pv.post_slides %}
+    <div class="slides">
+      {% for s in pv.post_slides %}<a href="/media/{{ view.name }}/{{ s }}" target="_blank"><img src="/media/{{ view.name }}/{{ s }}" alt="slide {{ loop.index }}"></a>{% endfor %}
+    </div>
+    {% else %}<p class="empty">Not produced yet.</p>{% endif %}
+    {% if captions.post %}
+    <div class="caption-box">
+      <pre data-copy-src>{{ captions.post }}</pre>
+      <button class="button small" type="button" data-copy>Copy caption</button>
+    </div>
+    {% endif %}
+    {% endif %}
+
+    {% if piece.reel %}
+    <h2>Reel <span class="hint">(~{{ piece.reel.estimated_s|round|int }} s planned · voice {{ piece.reel.voice }})</span></h2>
+    {% if pv.reel %}
+    <div class="reel-wrap">
+      <div class="phone" data-safe>
+        <video src="/media/{{ view.name }}/{{ pv.reel }}" controls playsinline preload="metadata"></video>
+        <div class="safe top"></div><div class="safe bottom"></div><div class="safe right"></div>
+      </div>
+      {% if pv.cover %}<div><div class="hint">Cover</div><img class="cover" src="/media/{{ view.name }}/{{ pv.cover }}" alt="cover"></div>{% endif %}
+    </div>
+    <label class="check small"><input type="checkbox" data-toggle-safe> show Instagram's UI zones</label>
+    {% else %}<p class="empty">Not produced yet.</p>{% endif %}
+    {% if captions.reel %}
+    <div class="caption-box">
+      <pre data-copy-src>{{ captions.reel }}</pre>
+      <button class="button small" type="button" data-copy>Copy caption</button>
+    </div>
+    {% endif %}
+    <form method="post" action="/batch/{{ view.name }}/piece/{{ piece.piece_id }}/regen" class="row">
+      <label>Re-voice with
+        <select name="voice">
+          {% for v in voices %}<option value="{{ v }}" {% if v == piece.reel.voice %}selected{% endif %}>{{ v }}</option>{% endfor %}
+        </select>
+      </label>
+      <button class="button" type="submit" {% if active %}disabled{% endif %}>Re-voice reel</button>
+    </form>
+    {% endif %}
+
+    {% if pv.image_slots %}
+    <h2>Images</h2>
+    <div class="grid slots">
+      {% for slot, rel in pv.image_slots.items() %}
+      <form class="card slot" method="post" action="/batch/{{ view.name }}/piece/{{ piece.piece_id }}/regen">
+        <img src="/media/{{ view.name }}/{{ rel }}" alt="{{ slot }}">
+        <div class="card-body">
+          <div class="small"><strong>{{ slot }}</strong></div>
+          <input type="hidden" name="slot" value="{{ slot }}">
+          <input type="text" name="prompt" placeholder="new subject (optional)">
+          <button class="button small" type="submit" {% if active %}disabled{% endif %}>Redraw</button>
+        </div>
+      </form>
+      {% endfor %}
+    </div>
+    {% endif %}
+  </div>
+
+  {# ---------------- words ---------------- #}
+  <form class="words-col stack" method="post" action="/batch/{{ view.name }}/piece/{{ piece.piece_id }}/save">
+    <h2>Words</h2>
+    <p class="hint">Edit anything but the quote, save, then produce again. The gates re-run on save.</p>
+    {% if piece.post %}
+    <h3>Post</h3>
+    {% for s in piece.post.slides %}
+      {% if s.role != "quote" %}
+      <label>Slide {{ loop.index }} ({{ s.role }}) <input type="text" name="slide_{{ loop.index }}_text" value="{{ s.text }}"></label>
+      {% endif %}
+      {% if s.image_subject is not none %}
+      <label>Slide {{ loop.index }} image subject <input type="text" name="slide_{{ loop.index }}_subject" value="{{ s.image_subject }}"></label>
+      {% endif %}
+    {% endfor %}
+    <label>Caption <textarea name="post_caption" rows="6">{{ piece.post.caption }}</textarea></label>
+    <label>Hashtags <input type="text" name="post_hashtags" value="{{ piece.post.hashtags|join(' ') }}"></label>
+    <label>Alt text <input type="text" name="post_alt" value="{{ piece.post.alt_text }}"></label>
+    {% endif %}
+
+    {% if piece.reel %}
+    <h3>Reel</h3>
+    <table class="table beats">
+      <tr><th>Beat</th><th>Spoken</th><th>On screen</th><th>Image subject</th></tr>
+      {% for b in piece.reel.beats %}
+      <tr class="role-{{ b.role }}">
+        <td><strong>{{ b.id }}</strong><br><span class="hint">{{ b.role }}</span></td>
+        {% if b.role == "quote" %}
+        <td colspan="2" class="locked-cell">🔒 {{ b.vo }}</td>
+        {% else %}
+        <td><textarea name="beat_{{ b.id }}_vo" rows="3">{{ b.vo }}</textarea></td>
+        <td><textarea name="beat_{{ b.id }}_on_screen" rows="2">{{ b.on_screen }}</textarea></td>
+        {% endif %}
+        <td>{% if b.image_subject is not none %}<textarea name="beat_{{ b.id }}_subject" rows="3">{{ b.image_subject }}</textarea>{% else %}<span class="hint">reuses the previous image</span>{% endif %}</td>
+      </tr>
+      {% endfor %}
+    </table>
+    <label>Cover text <input type="text" name="cover_text" value="{{ piece.reel.cover.text }}"></label>
+    <label>Caption <textarea name="reel_caption" rows="6">{{ piece.reel.caption }}</textarea></label>
+    <label>Hashtags <input type="text" name="reel_hashtags" value="{{ piece.reel.hashtags|join(' ') }}"></label>
+    {% endif %}
+    <button class="button primary" type="submit" {% if active %}disabled{% endif %}>Save words</button>
+    {% if piece.provenance.edits %}
+    <details><summary class="hint">{{ piece.provenance.edits|length }} edit(s)</summary>
+      <ul class="small">{% for e in piece.provenance.edits %}<li>{{ e.at }} · {{ e.by }} · {{ e.what }}</li>{% endfor %}</ul>
+    </details>
+    {% endif %}
+  </form>
+</div>
+{% endblock %}

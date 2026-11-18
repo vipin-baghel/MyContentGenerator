@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% block title %}Settings · MyContentGenerator{% endblock %}
+{% block content %}
+<h1>Settings</h1>
+<section class="panel">
+  <h2>This machine</h2>
+  <p class="hint">From <code>mcg-produce doctor</code>. ComfyUI and Kokoro are used where they are in <code>C:\AI</code>;
+    nothing there is copied, moved or changed.</p>
+  <table class="table">
+    {% for c in checks %}
+    <tr><td><span class="pill {{ 'st-done' if c.ok else ('st-failed' if c.required else 'st-lost') }}">{{ 'ok' if c.ok else ('missing' if c.required else 'optional') }}</span></td>
+      <td>{{ c.name }}</td><td class="small">{{ c.detail }}</td></tr>
+    {% endfor %}
+  </table>
+</section>
+<section class="panel">
+  <h2>Writers</h2>
+  <table class="table">
+    {% for p in providers %}
+    <tr><td><span class="pill {{ 'st-done' if p.ready else 'st-failed' }}">{{ 'ready' if p.ready else 'not ready' }}</span></td>
+      <td>{{ p.label }}{% if p.default %} <span class="hint">(default)</span>{% endif %}</td>
+      <td class="small">{{ p.detail }}<br>bills {{ p.bills }}</td></tr>
+    {% endfor %}
+  </table>
+</section>
+<section class="panel">
+  <h2>Voices</h2>
+  <p class="small">{{ voices|join(", ") }}</p>
+  <p class="hint">Default voice and everything else: <code>config/mcg.yaml</code> (see <code>config/mcg.example.yaml</code>).</p>
+</section>
+<section class="panel">
+  <h2>Style presets and workflows</h2>
+  <pre class="cmd">{{ styles }}</pre>
+</section>
+<p class="hint">Batches: <code>{{ root }}</code> · working directory: <code>{{ cwd }}</code></p>
+{% endblock %}

@@ -1,0 +1,46 @@
+[project]
+name = "my-content-generator"
+version = "0.1.0"
+description = "Workspace root — see packages/ for the installable distributions"
+requires-python = ">=3.12"
+
+[dependency-groups]
+dev = [
+    "pytest>=8.0",
+    "pytest-mock>=3.12",
+    "ruff>=0.5",
+    "import-linter>=2.0",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = [
+    "packages/mcg-core/src",
+    "packages/mcg-content/src",
+    "packages/mcg-produce/src",
+    "packages/mcg-web/src",
+]
+addopts = "-q --strict-markers"
+markers = [
+    "media: requires a real FFmpeg binary",
+    "live: calls a real LLM CLI or local GPU service; only runs with RUN_LIVE_TESTS=1",
+]
+
+[tool.ruff]
+line-length = 96
+target-version = "py312"
+extend-exclude = ["probe_*.py", ".probe", "*.md"]
+src = [
+    "packages/mcg-core/src",
+    "packages/mcg-content/src",
+    "packages/mcg-produce/src",
+    "packages/mcg-web/src",
+]
+
+[tool.ruff.format]
+line-ending = "lf"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM", "RUF"]
+# Quote handling deals in em and en dashes and curly quotes on purpose.
+ignore = ["RUF001", "RUF002", "RUF003"]

@@ -1,0 +1,11 @@
+id: paper_texture
+label: Paper texture
+kind: gradient
+palette:
+  text: "#2B2B2B"
+  accent: "#B23A48"
+  scrim: "#FFFFFF"
+  gradient: ["#F4EFE6", "#E6DCCB"]
+type: { font: quote, case: sentence, align: left, scrim: radial, shadow: false }
+motion: { kenburns: drift, grain: 0.15 }
+moods: [any, minimal, wisdom, gentle]

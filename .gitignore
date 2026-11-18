@@ -1,0 +1,24 @@
+.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.pytest_cache/
+.ruff_cache/
+.import_linter_cache/
+.probe/
+probe_*.py
+
+.env
+
+# Generated content: batches hold images and video
+batches/
+history.jsonl
+
+# Workspace: web job index, run logs, comfyui.log, voice samples
+.mcg/
+
+.claude/settings.local.json
+.claude/worktrees/
+.vscode/

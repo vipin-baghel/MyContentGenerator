@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}MyContentGenerator{% endblock %}</title>
+  <link rel="stylesheet" href="/static/style.css">
+  <script src="/static/app.js" defer></script>
+</head>
+<body>
+  <header class="top">
+    <a class="brand" href="/">MyContentGenerator</a>
+    <nav>
+      <a href="/">Library</a>
+      <a href="/new">New batch</a>
+      <a href="/jobs">Runs{% if running %} <span class="pill live">{{ running|length }} running</span>{% endif %}</a>
+      <a href="/settings">Settings</a>
+    </nav>
+  </header>
+  <main>
+    {% if msg %}<div class="flash ok">{{ msg }}</div>{% endif %}
+    {% if err %}<pre class="flash bad">{{ err }}</pre>{% endif %}
+    {% block content %}{% endblock %}
+  </main>
+</body>
+</html>

@@ -1,0 +1,11 @@
+id: abstract_gradient
+label: Abstract gradient
+kind: gradient
+palette:
+  text: "#FFFFFF"
+  accent: "#FFB703"
+  scrim: "#000000"
+  gradient: ["#0F2027", "#2C5364"]
+type: { font: quote, case: sentence, align: center, scrim: radial, shadow: false }
+motion: { kenburns: drift }
+moods: [any, minimal, focus, calm]
