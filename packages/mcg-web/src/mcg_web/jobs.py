@@ -62,6 +62,8 @@ class JobManager:
         self._procs: dict[str, subprocess.Popen] = {}
         # Reentrant: `start` holds it while asking `active()`, which polls.
         self._lock = threading.RLock()
+        self.production_lock = threading.RLock()
+        self.other_production_active = lambda: False
         self.root.mkdir(parents=True, exist_ok=True)
         self._recover()
 
@@ -108,7 +110,9 @@ class JobManager:
     ) -> Job:
         if program not in PROGRAMS:
             raise ValueError(f"unknown program {program!r}")
-        with self._lock:
+        with self.production_lock, self._lock:
+            if program == "mcg-produce" and self.other_production_active():
+                raise JobRefused("Manhua production is busy. Wait for it to finish.")
             running = self.active()
             if batch and any(j.batch == batch for j in running):
                 raise JobRefused(f"a run is already going on batch {batch}")

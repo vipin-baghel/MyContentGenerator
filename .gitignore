@@ -24,3 +24,12 @@ history.jsonl
 .vscode/
 
 .runtime/
+
+# Manhua workspace and private operator data
+stories/
+projects/
+.mnp-web/
+*protected*.local.txt
+.protected*.txt
+*.names.txt
+packages/comfyui/

@@ -1,0 +1,51 @@
+[project]
+name = "my-manhua-generator"
+version = "0.1.0"
+description = "Workspace root — see packages/ for the installable distributions"
+requires-python = ">=3.13,<3.14"
+
+[dependency-groups]
+dev = [
+    "pytest>=8.0",
+    "pytest-mock>=3.12",
+    "ruff>=0.5",
+    "import-linter>=2.0",
+    # starlette's TestClient, for the mnp-web route tests. Starlette 1.x
+    # deprecates driving it with httpx in favour of this.
+    "httpx2>=2.0",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = [
+    "../packages/mnp-core/src",
+    "../packages/mnp-story/src",
+    "../packages/mnp-produce/src",
+    "../packages/mnp-cli/src",
+    "../packages/mnp-web/src",
+]
+addopts = "-q --strict-markers"
+markers = [
+    "media: requires a real FFmpeg binary",
+    "live: calls a real paid API; only runs with RUN_LIVE_TESTS=1",
+]
+
+[tool.ruff]
+line-length = 96
+# packages/comfyui is where the managed ComfyUI once lived (it is in the
+# machine's shared local AI folder now): never linted or formatted here.
+extend-exclude = ["probe_*.py", ".probe", "../packages/comfyui"]
+target-version = "py310"
+src = [
+    "../packages/mnp-core/src",
+    "../packages/mnp-story/src",
+    "../packages/mnp-produce/src",
+    "../packages/mnp-cli/src",
+    "../packages/mnp-web/src",
+]
+
+[tool.ruff.format]
+line-ending = "lf"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM", "RUF"]

@@ -1,0 +1,63 @@
+{# The live estimate. Every figure is the CLI's (`estimate --json`,
+   `outline --dry-run --json` for an outline, `generate --dry-run --resume
+   --json` for a continuation); the web adds only the ceiling it suggests,
+   and says so. #}
+<h2 id="estimate-h" class="estimate-h">Estimate</h2>
+{% if not estimate %}
+  <p class="meta">Press <strong>Estimate</strong> for the price of this run. It is free: no model is called.</p>
+{% elif estimate.kind == 'need_premise' %}
+  {% if estimate['for'] == 'resume' %}
+  <p>A continuation is priced by its own free pre-flight, <code>generate --dry-run --resume</code>, which needs the premise the story was started with. Type it above, exactly as it was given.</p>
+  {% else %}
+  <p>An outline is priced by its own free pre-flight, <code>outline --dry-run</code>, which needs the premise. Type one above.</p>
+  {% endif %}
+{% elif estimate.kind == 'error' %}
+  <div class="problem" role="alert">
+    <p><strong>No price yet.</strong></p>
+    <ul>{% for p in estimate.problems %}<li>{{ p }}</li>{% endfor %}</ul>
+  </div>
+{% else %}
+  {% set e = estimate.cli.estimate or {} %}
+  {% set plan = estimate.cli.plan or {} %}
+  {% set lo, hi = e.low or {}, e.high or {} %}
+  {% set quoted = e.confirmation_uses or 'high' %}
+  <p class="price">
+    {% if lo.usd == hi.usd %}<strong>{{ hi.usd | usd }}</strong>{% else %}<strong>{{ lo.usd | usd }} – {{ hi.usd | usd }}</strong>{% endif %}
+    <span class="meta">·
+    {% if lo.calls == hi.calls %}{{ hi.calls }} calls{% else %}{{ lo.calls }}–{{ hi.calls }} calls{% endif %} ·
+    {% if lo.wall_clock == hi.wall_clock %}about {{ hi.wall_clock }}{% else %}about {{ lo.wall_clock }} – {{ hi.wall_clock }}{% endif %}</span>
+  </p>
+  {% if lo.arcs != hi.arcs and lo.usd != hi.usd %}<p class="help">The range is the arc count, {{ lo.arcs }} to {{ hi.arcs }}: the outline picks how many.</p>{% endif %}
+  {% set partly = (hi.lines or []) | rejectattr('basis', 'undefined') | rejectattr('basis', 'equalto', 'measured') | list %}
+  {% if e.measured %}
+  <p class="ok">Measured on a real run with this backend, model and effort ({{ e.backend }} · {{ e.model or 'per-pass models' }} · effort {{ e.effort or 'default' }}){% if partly %}, except the passes named below{% endif %}.</p>
+  {% else %}
+  <p class="warn">Not measured on this configuration ({{ e.backend }} · {{ e.model or 'per-pass models' }} · effort {{ e.effort or 'default' }}): these figures are extrapolated. Treat them as a rough guide.</p>
+  {% endif %}
+  {% include "_unmeasured.html" %}
+  {% set spent = estimate.web.spent_usd or 0 %}
+  {% set assumed = estimate.web.assumed_usd or 0 %}
+  {% if e.scope and e.scope.remaining_only %}
+  <p>Only what is left: {% if estimate.cli.checkpoint %}the checkpoint holds {% if estimate.cli.checkpoint.blueprint %}the blueprint, {% endif %}{% if estimate.cli.checkpoint.outline %}the arc outline, {% endif %}{{ plural(estimate.cli.checkpoint.chapters_written or 0, 'chapter') }}, and has spent {{ spent | usd }}{% if assumed %} (and about {{ assumed | usd }} assumed for calls of unknown cost){% endif %}, which is not bought again{% else %}what the checkpoint holds is not bought again{% endif %}.</p>
+  {% endif %}
+  <p>The confirmation will quote the {{ quoted }} end, {{ (e[quoted] or {}).usd | usd }}{% if estimate.command == 'generate' %}, as the CLI's own prompt does{% endif %}.
+    {% if estimate.web.suggested_max_cost is not none %}Suggested ceiling: <strong>{{ estimate.web.suggested_max_cost | usd }}</strong> — {% if spent or assumed %}the {{ spent | usd }} already spent{% if assumed %} and the {{ assumed | usd }} assumed for calls of unknown cost{% endif %}, which the ceiling counts, plus that and {{ (estimate.web.max_cost_margin * 100) | round | int }}%{% else %}that plus {{ (estimate.web.max_cost_margin * 100) | round | int }}%{% endif %}, set by this server.{% endif %}</p>
+  {% if estimate.web.beyond_agreement %}
+  <p class="warn-text">It buys more than the run before it was confirmed for — {{ estimate.web.beyond_agreement }} — so it needs its own confirmation on the review.</p>
+  {% endif %}
+  {% if plan %}
+  <p class="meta">Plan: {% if plan.parts and plan.parts > 1 %}{{ plan.parts }} parts of {{ plan.target_duration_s | duration }}, {{ plan.story_duration_s | duration }} in all{% else %}{{ plan.target_duration_s | duration }}{% endif %} ·
+    {{ plan.story_chapter_count or plan.chapter_count }} chapters · {{ (plan.story_words or plan.total_words) | number }} words.
+    {% if e.scope and estimate.command == 'outline' %}Priced: the blueprint{% if e.scope.originality_audit %}, its originality audit{% endif %} and the arc outline; no prose.
+    {% elif e.scope %}Priced: {{ e.scope.chapters_priced }} chapters of prose{% if e.scope.remaining_only %} still to write{% endif %}{% if e.scope.through_part %} (through part {{ e.scope.through_part }}){% endif %}, audit {{ 'on' if e.scope.audit else 'off' }}, originality audit {{ 'on' if e.scope.originality_audit else 'off' }}.{% endif %}</p>
+  {% endif %}
+  <p class="source">From <code>mnp-story {{ estimate.source }}</code>.</p>
+{% endif %}
+{% if oob_hint %}
+<p class="help" id="output-hint" hx-swap-oob="true">A folder under <code>{{ settings.stories_root }}</code>, never a path.{% if suggestion %} Left empty, it is <code>{{ suggestion }}</code>.{% endif %}</p>
+{% endif %}
+{% if backend_oob and backend_field %}
+{# The backend radio, redrawn out of band while the page pre-selects it: a
+   preset chosen since may set another backend (`routes.new.backend_choice`). #}
+{% include "_backend_field.html" %}
+{% endif %}

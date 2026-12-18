@@ -1,0 +1,126 @@
+{% extends "base.html" %}
+{% block title %}Validate · {{ story.title }}{% endblock %}
+{% block content %}
+<nav class="crumbs" aria-label="Breadcrumb"><a href="{{ library_url | default('/') }}">Library</a> <span aria-hidden="true">›</span> <a href="{{ story_url(story.rel, part=part_no) }}"><code>{{ story.rel }}</code></a> <span aria-hidden="true">›</span> <a href="{{ edit_url(story.rel, part=part_no) }}">Edit</a> <span aria-hidden="true">›</span> Validate</nav>
+<h1>Validate{% if part_no %} part {{ part_no }}{% endif %}: {{ story.title }}</h1>
+
+{% if failure %}
+<div class="banner problem" role="alert">
+  <p>{{ failure }}</p>
+  {% if failure_error %}<p class="meta">{{ failure_error }}{% if failure_exit is not none %}, exit {{ failure_exit }}{% endif %}</p>{% endif %}
+</div>
+<p>The bundle was not re-stamped: its verdict is still the one it had, and any edits since its last validation still stand unvalidated.</p>
+{% else %}
+{% set v = validation %}
+<div class="verdict-box {{ v.verdict | verdict_class }}">
+  <p><span class="badge big {{ v.verdict | verdict_class }}">{{ v.verdict | verdict_title }}</span>
+  {% if v.exit_code == 11 %}
+  <strong>mnp-story validate exited 11: {% if v.structural_failed %}a structural check failed ({{ v.structural_failed | join(', ') }}){% else %}a soft check failed under the policy {{ v.policy or 'recorded for this bundle' }}, which fails soft checks too{% endif %}.</strong>
+  The bundle was still re-stamped — your edits are saved in it — and <code>bundle.json</code> now records <em>fail</em>, which mnp-produce refuses. Fix what is named below and validate again: a line, a scene's cast, a chapter's title or cliffhanger here, anything else by hand. A promised answer whose scene was cut cannot be moved to another from this screen — the continuity record is mnp-story's, and a scene added does not take the answer over — so the way back from that is the version from before these edits, below.
+  {% else %}
+  Re-stamped: <code>bundle.json</code> now describes this script, with this verdict.{% if v.verdict != 'fail' %} Nothing stale is left for mnp-produce to refuse.{% endif %}
+  {% endif %}
+  </p>
+  {% if unseen_changes %}<p class="warn-text"><strong>script.json had changed since the Edit screen you validated from read it</strong> — in another tab, or by hand — and those changes were validated and stamped too. What production makes again, below, covers them.</p>{% endif %}
+  {% if v.entry.get('degraded') %}<p>Nothing failed, but a check could not run, and a check that did not run is not a check that passed: that is why this is not a bare pass.</p>{% endif %}
+  {% if v.not_checked %}
+  <p class="meta">Not checked:</p>
+  <ul class="reasons">{% for reason in v.not_checked %}<li>{{ reason }}</li>{% endfor %}</ul>
+  {% endif %}
+</div>
+
+{% if previous %}
+<section class="panel{% if v.exit_code == 11 %} warn-box{% endif %}" aria-labelledby="back-h">
+  <h2 id="back-h">The way back</h2>
+  <p>This validation stamped the edits, so <em>Discard</em> no longer offers them back. The script from before them is kept in the bundle, in <code>.work/edits/{{ previous }}</code>{% if previous_at %} (kept {{ previous_at | when }}){% endif %}. Restoring it replaces script.json — a cut scene comes back — and the bundle then needs validating again; the script it replaces is kept too, so Discard undoes the restore.</p>
+  <form method="post" action="{{ edit_url(story.rel, part=part_no, action='restore') }}">
+    <input type="hidden" name="fingerprint" value="{{ fingerprint }}">
+    <input type="hidden" name="confirm" value="yes">
+    <button type="submit"{% if v.exit_code == 11 %} class="primary"{% endif %}>Restore the version from before these edits</button>
+  </form>
+</section>
+{% endif %}
+
+{% if others or others_problem %}
+<section class="panel warn-box" aria-labelledby="others-h">
+  <h2 id="others-h">The other parts</h2>
+  {% if others %}
+  <p>A part's promised answers may cite another part's scenes, so an edit here can change another part's verdict without changing a byte of it. Checked now against the parts on disk — a free <code>validate --dry-run</code> of the whole story, which re-stamps nothing:</p>
+  <ul>
+    {% for o in others %}
+    <li>Part {{ o.number }}: its stamp says {{ o.stamped | verdict_title }}, and it would now be {{ o.now | verdict_title }}{% if o.failed %} ({{ o.failed | join(', ') }}){% endif %}. mnp-produce would still take it as stamped. <form class="inline" method="post" action="{{ edit_url(story.rel, part=o.number, action='validate') }}"><button type="submit">Validate part {{ o.number }}</button></form></li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <p>The other parts of this story could not be checked against this one: {{ others_problem }}. Validate each part again before producing it.</p>
+  {% endif %}
+</section>
+{% endif %}
+
+<section class="panel" aria-labelledby="downstream-h">
+  <h2 id="downstream-h">What production makes again</h2>
+  {% set c = v.content %}
+  {% if c.get('unchanged') %}
+  <p>Nothing production reads has changed since the previous stamp: no MP3, image or clip needs making again.</p>
+  {% elif v.only_chapter_text %}
+  <p>Only text outside the scenes changed — a chapter's title or cliffhanger, say, or the plan's counts: nothing a scene's MP3 or image is made from, so no MP3, image or clip is made again. A chapter's title is drawn on its title card when the chapter is rendered.</p>
+  {% else %}
+  <ul>
+    {% if c.get('hashes_split') is sameas false and v.ids('changed_scenes') %}
+    <li>{{ plural(v.ids('changed_scenes') | length, 'scene') }} changed ({{ v.listed('changed_scenes') }}). The previous stamp predates per-scene audio and image hashes, so each counts as both: its MP3 is re-recorded and its image redrawn. This stamp records the two apart, so the next validation says which.</li>
+    {% else %}
+    <li>{% if v.ids('changed_audio') %}{{ plural(v.ids('changed_audio') | length, 'MP3') }} to re-record: {{ v.listed('changed_audio') }}{% else %}No MP3 to re-record{% endif %}.</li>
+    <li>{% if v.ids('changed_images') %}{{ plural(v.ids('changed_images') | length, 'image') }} to redraw: {{ v.listed('changed_images') }}{% else %}No image to redraw{% endif %}.</li>
+    {% endif %}
+    {% if v.ids('added_scenes') %}<li>{{ plural(v.ids('added_scenes') | length, 'scene') }} added ({{ v.listed('added_scenes') }}): a new MP3, image and clip each.</li>{% endif %}
+    {% if v.ids('removed_scenes') %}<li>{{ plural(v.ids('removed_scenes') | length, 'scene') }} cut ({{ v.listed('removed_scenes') }}): {{ 'its' if v.ids('removed_scenes') | length == 1 else 'their' }} MP3, image and clip, if any were made, are orphaned, and {{ 'its id is' if v.ids('removed_scenes') | length == 1 else 'their ids are' }} not reused.</li>{% endif %}
+    {% if v.ids('changed_variants') %}<li>{{ plural(v.ids('changed_variants') | length, 'reference sheet') }} stale: {{ v.listed('changed_variants') }}.</li>{% endif %}
+    {% if c.get('style_changed') %}<li>The visual style changed: every image is stale.</li>{% endif %}
+  </ul>
+  <p class="meta">A scene's clip is made again whenever its MP3 or its image is.</p>
+  {% endif %}
+</section>
+
+{% if v.looks is not none %}
+<section class="panel{% if v.looks %} warn-box{% endif %}" aria-labelledby="looks-h">
+  <h2 id="looks-h">Looks to check</h2>
+  {% if v.looks %}
+  <p><code>validate</code> noted these about the look each scene draws its characters in. They never move the verdict — a scene may show an older look on purpose, a flashback say — but each is worth a second look after a hand edit:</p>
+  <ul>
+    {% for n in v.looks %}<li{% if not n.translated %} class="raw"{% endif %}>{{ n.text }}{% if n.scene %} <a href="{{ edit_url(story.rel, part=part_no, action='scene/' ~ n.scene ~ '/cast') }}">Who is in scene {{ n.scene }}…</a>{% endif %}</li>{% endfor %}
+  </ul>
+  {% else %}
+  <p><code>validate</code> noted nothing about looks: every scene showing a character with several looks names one, none is drawn in a look an earlier chapter replaced, and every first look matches its character's appearance.</p>
+  {% endif %}
+</section>
+{% endif %}
+
+{% if v.promotable %}
+<section class="panel warn-box" aria-labelledby="promotable-h">
+  <h2 id="promotable-h">Cast tiers</h2>
+  <p>By this script's own scenes, <code>validate</code> notes {{ plural(v.promotable | length, 'character') }} the cast check would move up a tier:</p>
+  <ul class="reasons">{% for p in v.promotable %}<li>{{ p.sentence }}</li>{% endfor %}</ul>
+  <p class="meta">A note, never a verdict: <code>validate</code> changes no tier. The run counts the whole story written so far, which one part cannot see, so a part can show one here the run did not make.</p>
+</section>
+{% endif %}
+
+<section class="panel" aria-labelledby="plan-h">
+  <h2 id="plan-h">The plan</h2>
+  {% if v.drift %}
+  <p><code>validate</code> re-derived the counts the prose decides, and wrote them into <code>script.json</code>:</p>
+  <table class="compact-table">
+    <thead><tr><th scope="col">Field</th><th scope="col">Was</th><th scope="col">Now</th></tr></thead>
+    <tbody>{% for label, was, now in v.drift %}<tr><td>{{ label }}</td><td>{{ was }}</td><td>{{ now }}</td></tr>{% endfor %}</tbody>
+  </table>
+  {% else %}
+  <p>The plan's counts still describe the prose: nothing to re-derive.</p>
+  {% endif %}
+</section>
+
+<section class="section report-after" aria-labelledby="section-h">
+{% include "sections/report.html" %}
+</section>
+{% endif %}
+
+<p class="actions"><a class="button primary" href="{{ edit_url(story.rel, part=part_no) }}">Back to editing</a> <a class="button" href="{{ story_url(story.rel, part=part_no) }}">Read it on the Story screen</a></p>
+{% endblock %}

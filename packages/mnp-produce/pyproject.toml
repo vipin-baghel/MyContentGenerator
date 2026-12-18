@@ -1,0 +1,35 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "mnp-produce"
+version = "0.1.0"
+description = "Stages 2-4 for MyManhuaGenerator — story bundle to rendered video"
+requires-python = ">=3.13,<3.14"
+dependencies = [
+    "mnp-core",
+    "mcg-core",
+    "PyYAML>=6.0",           # --config files and defaults.yaml (PRD 3.3)
+    "pillow>=10.2",
+    "mutagen>=1.47",         # fast MP3 duration read (fallback: ffprobe)
+]
+# ElevenLabs is called over HTTP with mnp-core's httpx (PRD 7.1), not its SDK:
+# one retry policy (call_with_retry) and every attempt booked, as the story
+# side's anthropic backend runs with its SDK's own retries off.
+
+# No LLM SDK appears here, in dependencies or extras. mnp-produce must complete
+# a run with every LLM SDK uninstalled and no LLM API key present (NFR10).
+[project.optional-dependencies]
+replicate = ["replicate>=0.34"]
+moviepy = ["moviepy>=1.0.3"]
+qa = ["open-clip-torch>=2.24", "numpy>=1.26"]
+# Local TTS: Kokoro-82M through ONNX Runtime (kokoro itself needs torch and
+# Python < 3.13). Model files: `mnp-produce kokoro-download`.
+kokoro = ["kokoro-onnx>=0.4", "soundfile>=0.12"]
+
+[project.scripts]
+mnp-produce = "mnp_produce.cli:app"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/mnp_produce"]

@@ -1,0 +1,146 @@
+{% extends "base.html" %}
+{% block title %}Settings{% endblock %}
+{% block content %}
+{% macro installs(providers) %}
+{% for p in providers if p.install and not p.ready %}
+<div class="install-offer">
+  {% if installing.get(p.install) %}
+  <p><span class="ok">Installing</span> {{ p.label or p.name }} now — <a href="/runs/{{ installing[p.install] }}">follow it</a>.</p>
+  {% else %}
+  <form method="post" action="/settings/install">
+    <input type="hidden" name="provider" value="{{ p.name }}">
+    <button type="submit" class="primary">{{ p.install_label or ('Install ' ~ (p.label or p.name)) }}</button>
+    <span class="help">Free: {{ p.install_note }}. It runs as a job you can follow and stop; started again, it picks up where it stopped.</span>
+  </form>
+  {% endif %}
+</div>
+{% endfor %}
+{% endmacro %}
+<h1>Settings</h1>
+{% if library_url == "/manhua/" %}
+<p><a href="/instagram/settings">Shared local models</a> &middot; Check the SD 1.5 checkpoint and Kokoro files, or download missing weights.</p>
+{% endif %}
+<p class="lede">The environment this server runs in, and the production settings chosen here: who narrates, who draws, and how the video is finished.</p>
+
+{% if saved %}<div class="banner ok" role="status"><p>Saved. Every production started from here now uses it.</p></div>{% endif %}
+{% if error %}<div class="banner warn" role="alert"><p>{{ error }}</p></div>{% endif %}
+
+<section class="panel" aria-labelledby="narration-h">
+  <h2 id="narration-h">Narration</h2>
+  {% if not narration.installed %}
+  <p class="muted"><code>mnp-produce</code> is not installed, so there is nothing to choose yet.</p>
+  {% elif narration.problem and not narration.providers %}
+  <p class="warn-text"><code>mnp-produce</code> could not say which providers it can use: {{ narration.problem }}</p>
+  {% else %}
+  <p class="help">The text-to-speech provider every production started from this server uses. Kept in <code>produce.yaml</code> in the workspace and checked by <code>mnp-produce</code> before it is saved; a production run in a shell uses it with <code>--config</code>, or its own <code>--tts-provider</code>.</p>
+  <form method="post" action="/settings/narration" class="narration-form">
+    <fieldset class="backend">
+      <legend>Active provider</legend>
+      {% for p in narration.providers %}
+      <div class="backend-option">
+        <label class="radio"><input type="radio" name="provider" value="{{ p.name }}"{% if p.name == narration.active %} checked{% endif %}>
+          <strong>{{ p.label or p.name }}</strong> <code>{{ p.name }}</code>{% if p.name == narration.active %} <span class="meta">(active)</span>{% endif %}</label>
+        <p class="help">Bills {{ p.bills }}. {% if p.ready %}<span class="ok">Ready</span>: {{ p.detail }}.{% else %}<span class="warn">Not ready</span>: {{ p.detail }}. A production on it is refused until that is fixed, before anything is spent.{% endif %}</p>
+      </div>
+      {% endfor %}
+    </fieldset>
+    {% if narration.voices %}
+    <div class="field">
+      <label for="voice">Kokoro voice</label>
+      <select id="voice" name="voice">
+        {% for v in narration.voices %}<option value="{{ v }}"{% if v == narration.voice %} selected{% endif %}>{{ v }}</option>{% endfor %}
+      </select>
+      <p class="help">Used when Kokoro is the active provider. The first letter is the accent (<code>a</code> American, <code>b</code> British), the second the voice (<code>f</code> female, <code>m</code> male).</p>
+    </div>
+    {% endif %}
+    <div class="actions"><button type="submit" class="primary">Save</button></div>
+  </form>
+  {{ installs(narration.providers) }}
+  {% endif %}
+</section>
+
+<section class="panel" aria-labelledby="images-h">
+  <h2 id="images-h">Images</h2>
+  {% if not images.installed %}
+  <p class="muted"><code>mnp-produce</code> is not installed, so there is nothing to choose yet.</p>
+  {% elif images.problem and not images.providers %}
+  <p class="warn-text"><code>mnp-produce</code> could not say which providers it can use: {{ images.problem }}</p>
+  {% else %}
+  <p class="help">The image provider every production started from this server draws its reference sheets and scenes with. Kept in <code>produce.yaml</code> beside narration; a production run in a shell uses it with <code>--config</code>, or its own <code>--image-provider</code>. A change redraws every image of a production already begun, which its resume refuses without <code>--force</code>.</p>
+  <form method="post" action="/settings/images" class="narration-form">
+    <fieldset class="backend">
+      <legend>Active provider</legend>
+      {% for p in images.providers %}
+      <div class="backend-option">
+        <label class="radio"><input type="radio" name="provider" value="{{ p.name }}"{% if p.name == images.active %} checked{% endif %}>
+          <strong>{{ p.label or p.name }}</strong> <code>{{ p.name }}</code>{% if p.name == images.active %} <span class="meta">(active)</span>{% endif %}</label>
+        <p class="help">Bills {{ p.bills }}. {% if p.ready %}<span class="ok">Ready</span>: {{ p.detail }}.{% else %}<span class="warn">Not ready</span>: {{ p.detail }}. A production on it is refused until that is fixed, before anything is spent.{% endif %}</p>
+      </div>
+      {% endfor %}
+    </fieldset>
+    {% if images.providers | selectattr("name", "equalto", "comfyui") | list %}
+    <div class="field">
+      <label for="checkpoint">ComfyUI checkpoint</label>
+      <input id="checkpoint" name="checkpoint" type="text" maxlength="300" value="{{ images.checkpoint }}" placeholder="a file in ComfyUI's models/checkpoints">
+      <p class="help">Used when ComfyUI is the active provider; an SD1.5 checkpoint suits a small GPU. A referenced scene also needs the ComfyUI_IPAdapter_plus nodes and their models.</p>
+    </div>
+    <div class="field">
+      <label for="base_url">ComfyUI address</label>
+      <input id="base_url" name="base_url" type="text" maxlength="300" value="{{ images.base_url }}">
+    </div>
+    {% endif %}
+    <div class="actions"><button type="submit" class="primary">Save</button></div>
+  </form>
+  {{ installs(images.providers) }}
+  {% endif %}
+</section>
+
+<section class="panel" aria-labelledby="video-h">
+  <h2 id="video-h">Video</h2>
+  {% if not video.installed %}
+  <p class="muted"><code>mnp-produce</code> is not installed, so there is nothing to choose yet.</p>
+  {% elif video.problem %}
+  <p class="warn-text"><code>mnp-produce</code> could not say how it makes video: {{ video.problem }}</p>
+  {% else %}
+  <p class="help">How every production started from this server is finished. Kept in <code>produce.yaml</code>; a production run in a shell uses them with <code>--config</code>, or its own <code>--burn-subs</code> and <code>--motion</code>.</p>
+  <form method="post" action="/settings/video" class="narration-form">
+    <input type="hidden" name="sent" value="video">
+    <div class="backend-option">
+      <label class="radio"><input type="checkbox" name="burn_subs" value="on"{% if video.burn_subs %} checked{% endif %}> <strong>Burn captions into the picture</strong></label>
+      <p class="help">Free. Every published chapter shows its narration as captions; the loudness pass then re-encodes the picture, which takes longer. The <code>.srt</code> files are written either way.</p>
+    </div>
+    <div class="backend-option">
+      <label class="radio"><input type="checkbox" name="motion" value="on"{% if video.motion %} checked{% endif %}> <strong>AI motion clips</strong></label>
+      <p class="help">Paid: {% if video.usd_per_clip is not none %}about {{ video.usd_per_clip | usd }} a clip{% else %}per clip{% endif %} through fal.ai (<code>{{ video.endpoint }}</code>). {% if video.select %}The {{ video.select | join(" and ") }} scene{% if video.per_chapter %}s, at most {{ video.per_chapter }} a chapter,{% endif %} open on a few seconds of animation, then move under Ken Burns as every other scene does.{% endif %} Every production review prices them before anything is spent. {% if video.key_ready %}<span class="ok">Ready</span>: {{ video.key_detail }}.{% else %}<span class="warn">Not ready</span>: {{ video.key_detail or "FAL_KEY not set" }}. A production with motion clips is refused until it is set.{% endif %}</p>
+    </div>
+    <div class="actions"><button type="submit" class="primary">Save</button></div>
+  </form>
+  {% endif %}
+</section>
+
+<section class="panel compact" aria-labelledby="env-h">
+  <h2 id="env-h">Environment</h2>
+  <p class="help">Read only: change these with <code>mnp-web serve</code>'s flags, <code>MNP_WEB_*</code> variables, or the installed programs and their logins.</p>
+  <dl class="facts">
+    <dt>Stories root</dt>
+    <dd><code>{{ settings.stories_root }}</code></dd>
+    {% for name, path in programs.items() %}
+    <dt>{{ name }}</dt>
+    <dd>
+      {% if path %}<span class="ok">installed</span>
+      {% else %}<span class="warn">not installed</span>{% endif %}
+    </dd>
+    {% endfor %}
+    {% for provider in providers %}
+    <dt>LLM backend <code>{{ provider.name }}</code></dt>
+    <dd>
+      <span class="{{ {'ok': 'ok', 'missing': 'warn', 'disabled': 'muted'}.get(provider.state, '') }}">{{ provider.detail }}</span>{% if provider.bills %}<br><span class="meta">Bills {{ provider.bills }}{% if provider.default %} · the default{% endif %}</span>{% endif %}{% if provider.credentials %}<br><span class="meta">{{ provider.credentials }}</span>{% endif %}
+    </dd>
+    {% endfor %}
+    <dt>Concurrent runs</dt>
+    <dd>{{ settings.max_concurrent_runs }}</dd>
+    <dt>Cost ceiling</dt>
+    <dd>{{ "required on every run" if settings.require_max_cost else "optional" }}</dd>
+  </dl>
+</section>
+{% endblock %}

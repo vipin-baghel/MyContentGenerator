@@ -28,8 +28,8 @@
 {% if view.problem %}<pre class="flash bad">{{ view.problem }}</pre>{% endif %}
 
 {% for job in active %}
-<div class="running-banner" data-follow="{{ job.id }}">
-  <div><strong>{{ job.label }}</strong> is running… <a href="/jobs/{{ job.id }}">open the run</a></div>
+<div class="running-banner" data-root="{{ prefix }}" data-follow="{{ job.id }}">
+  <div><strong>{{ job.label }}</strong> is running… <a href="{{ prefix }}/jobs/{{ job.id }}">open the run</a></div>
   <pre class="log small" data-log></pre>
 </div>
 {% endfor %}
@@ -40,7 +40,7 @@
   <h2>Pick the quotes to make</h2>
   <p class="lead">Tick the ones you want. You can reword any of them before locking — your wording is then locked
     exactly. Or tick a few and ask for more like them.</p>
-  <form method="post" action="/batch/{{ view.name }}/select">
+  <form method="post" action="{{ prefix }}/batch/{{ view.name }}/select">
     <div class="grid candidates">
       {% for c in view.candidates.candidates|reverse %}
       <div class="card candidate">
@@ -71,13 +71,13 @@
         <label>More <input type="number" name="count" value="6" min="1" max="30" class="narrow"></label>
         <label>Direction <input type="text" name="note" placeholder="shorter, punchier, less cliché…"></label>
         {{ backend_select() }}
-        <button class="button" type="submit" formaction="/batch/{{ view.name }}/more" {% if active %}disabled{% endif %}>More (like the ticked ones)</button>
+        <button class="button" type="submit" formaction="{{ prefix }}/batch/{{ view.name }}/more" {% if active %}disabled{% endif %}>More (like the ticked ones)</button>
       </fieldset>
     </div>
   </form>
 </section>
 {% elif view.batch and view.batch.mode == "suggested" and not view.candidates and not active %}
-<p class="empty">No candidates yet — the suggestion run may have failed. See <a href="/jobs">Runs</a>.</p>
+<p class="empty">No candidates yet — the suggestion run may have failed. See <a href="{{ prefix }}/jobs">Runs</a>.</p>
 {% endif %}
 
 {# ---- locked quotes and planning --------------------------------------- #}
@@ -92,7 +92,7 @@
     </li>
     {% endfor %}
   </ol>
-  <form method="post" action="/batch/{{ view.name }}/plan" class="row">
+  <form method="post" action="{{ prefix }}/batch/{{ view.name }}/plan" class="row">
     <label>Framing
       <select name="framing">
         <option value="">keep ({{ view.batch.framing }})</option>
@@ -114,7 +114,7 @@
 <section class="panel">
   <div class="head-row">
     <h2>Pieces</h2>
-    <form method="post" action="/batch/{{ view.name }}/produce">
+    <form method="post" action="{{ prefix }}/batch/{{ view.name }}/produce">
       <button class="button {{ 'primary' if view.stage == 'produce' }}" type="submit" {% if active %}disabled{% endif %}>
         {% if view.stage == "done" %}Produce again{% else %}Produce all{% endif %}
       </button>
@@ -122,10 +122,10 @@
   </div>
   <div class="grid cards">
     {% for p in view.pieces %}
-    <a class="card piece-card" href="/batch/{{ view.name }}/piece/{{ p.id }}">
+    <a class="card piece-card" href="{{ prefix }}/batch/{{ view.name }}/piece/{{ p.id }}">
       <div class="thumbs two">
-        {% if p.post_slides %}<img src="/media/{{ view.name }}/{{ p.post_slides[0] }}" alt="post">{% endif %}
-        {% if p.cover %}<img src="/media/{{ view.name }}/{{ p.cover }}" alt="reel cover">{% endif %}
+        {% if p.post_slides %}<img src="{{ prefix }}/media/{{ view.name }}/{{ p.post_slides[0] }}" alt="post">{% endif %}
+        {% if p.cover %}<img src="{{ prefix }}/media/{{ view.name }}/{{ p.cover }}" alt="reel cover">{% endif %}
         {% if not p.post_slides and not p.cover %}<div class="thumb-empty">not produced yet</div>{% endif %}
       </div>
       <div class="card-body">

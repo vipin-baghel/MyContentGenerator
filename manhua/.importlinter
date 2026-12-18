@@ -1,0 +1,78 @@
+; Enforces the dependency rules of PRD section 4.4.
+;
+; The failure mode this guards against is gradual: a single
+; `from mnp_produce.media import probe` inside the story package is harmless in
+; isolation and fatal to the property that makes the split worth having.
+;
+; Run with: lint-imports
+
+[importlinter]
+root_packages =
+    mnp_core
+    mnp_story
+    mnp_produce
+    mnp_cli
+    mnp_web
+include_external_packages = True
+
+[importlinter:contract:layers]
+name = Story and produce sit above core and never see each other
+type = layers
+layers =
+    mnp_cli
+    mnp_story | mnp_produce
+    mnp_core
+
+[importlinter:contract:core-is-independent]
+name = mnp_core imports neither half
+type = forbidden
+source_modules =
+    mnp_core
+forbidden_modules =
+    mnp_story
+    mnp_produce
+    mnp_cli
+
+[importlinter:contract:story-has-no-media-stack]
+name = mnp_story never imports a media or image dependency
+type = forbidden
+source_modules =
+    mnp_story
+forbidden_modules =
+    PIL
+    moviepy
+    mutagen
+    elevenlabs
+    torch
+    open_clip
+    numpy
+
+[importlinter:contract:produce-has-no-llm-sdk]
+name = mnp_produce never imports a language-model SDK
+type = forbidden
+source_modules =
+    mnp_produce
+forbidden_modules =
+    anthropic
+    openai
+
+; --- mnp_web (PRD 12) -------------------------------------------------------
+; Enabled with the package's first commit, before anything in it could cross:
+; a boundary added after the first import that crosses it is a refactor, not
+; a rule.
+;
+; mnp_web drives the two halves as subprocesses and reads the bundles they
+; write. Importing either would put the LLM SDK and the media stack in one
+; process and undo the separate installability of PRD 4.2 (NFR20).
+
+[importlinter:contract:web-imports-neither-half]
+name = mnp_web sees only the contract, never either half
+type = forbidden
+source_modules =
+    mnp_web
+forbidden_modules =
+    mnp_story
+    mnp_produce
+    mnp_cli
+    anthropic
+    openai

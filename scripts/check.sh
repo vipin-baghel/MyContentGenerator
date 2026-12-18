@@ -11,7 +11,7 @@ LINT=.venv/Scripts/lint-imports.exe
 
 SEP=$("$PY" -c 'import os; print(os.pathsep)' | tr -d '\r')
 SRC=""
-for pkg in mcg-core mcg-content mcg-produce mcg-web; do
+for pkg in mcg-core mcg-content mcg-produce mcg-web mnp-core mnp-story mnp-produce mnp-web mnp-cli; do
   SRC="${SRC:+$SRC$SEP}packages/$pkg/src"
 done
 export PYTHONPATH="$SRC"
@@ -26,7 +26,11 @@ step() {
 step "ruff"          "$PY" -m ruff check .
 step "format"        "$PY" -m ruff format --check .
 step "boundaries"    "$LINT" --config .importlinter
-step "tests"         "$PY" -m pytest
+step "manhua boundaries" "$LINT" --config manhua/.importlinter
+step "tests"         "$PY" -m pytest -m "not live"
+if ! (cd manhua && "../$PY" -m pytest -m "not live"); then
+  status=1
+fi
 
 printf '\n'
 if [ $status -eq 0 ]; then

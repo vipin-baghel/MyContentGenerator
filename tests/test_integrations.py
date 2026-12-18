@@ -5,7 +5,7 @@ import httpx
 import pytest
 
 from mcg_content.llm import build_provider, resolved_model
-from mcg_content.providers.llm import codex_cli
+from mcg_core import codex as codex_cli
 from mcg_core.config import Config, with_overrides
 from mcg_core.infra.errors import McgError
 from mcg_produce import models
@@ -58,3 +58,8 @@ def test_models(tmp_path, monkeypatch):
     with pytest.raises(McgError):
         models.download(config, "test")
     assert item.path(config).read_bytes() == b"original"
+
+
+def test_post_only_sd15_inventory():
+    config = with_overrides(Config(), {"content.formats": ["post"], "comfyui.workflow": "sd15"})
+    assert [m["key"] for m in models.inventory(config) if m["required"]] == ["counterfeit"]

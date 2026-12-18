@@ -1,6 +1,6 @@
 # MyContentGenerator
 
-Turn motivational quotes into Instagram posts and reels. Provide exact quotes or request suggestions from Codex, Claude Code or Antigravity. Planning uses your signed-in writer account and may consume paid usage. ComfyUI, Kokoro and FFmpeg render media locally. You choose what to publish.
+Choose **Instagram** for quote posts and reels or **Manhua** for long-form illustrated stories and narrated video chapters. Both run from one local web server and one Python 3.13 environment. Writing uses your selected provider account. Manhua also supports optional paid media services. Review the selected providers before generating.
 
 ## Start the app
 
@@ -12,9 +12,20 @@ python -V
 mcg-web serve
 ```
 
-Expect Python **3.13.x**. Open [Settings](http://127.0.0.1:8090/settings) to check writers and download missing models. Open [New batch](http://127.0.0.1:8090/new), supply or select quotes, then plan, review and produce. Follow progress under **Runs**.
+Open [MyContentGenerator](http://127.0.0.1:8090/). Use the brand link to switch workspaces. For an existing Instagram-only installation, activate its environment and run `python -m pip install -r requirements.txt` once before starting the server.
 
-## What it makes
+| Workspace | Start here | Progress | Configuration |
+| --- | --- | --- | --- |
+| Instagram | [Batches](http://127.0.0.1:8090/instagram/) | [Batch runs](http://127.0.0.1:8090/instagram/jobs) | [Local models](http://127.0.0.1:8090/instagram/settings) |
+| Manhua | [Stories](http://127.0.0.1:8090/manhua/) | [Story runs](http://127.0.0.1:8090/runs) | [Media providers](http://127.0.0.1:8090/settings) |
+
+### Manhua
+
+Start from a premise, review the outline, develop chapters, validate the story and review production before rendering. The story library, production projects and job records stay separate from Instagram batches. See [the Manhua walkthrough](USAGE.md#manhua-workflow). The original repository is not required.
+
+## Instagram
+
+### What it makes
 
 - **Posts** — a single image or carousel: AI-generated background, typeset quote, caption, hashtags, alt text. Default 1080×1350 (4:5).
 - **Reels** — a 9:16 vertical video (1080×1920, H.264/AAC, 30 fps, −14 LUFS), always **under 60 s** (15–55 s target, 59 s hard cap). AI voiceover, Ken Burns motion over AI stills, animated on-screen text, cover image, captions.
@@ -45,12 +56,16 @@ They communicate only through `piece.json` — the contract you can review and e
 
 | Task | What you need |
 | --- | --- |
-| Run the app | Windows 11, 64-bit Python 3.13.x and all four packages in `.venv` |
+| Run the app | Windows 11, 64-bit Python 3.13.x and the packages in `requirements.txt` installed in `.venv` |
 | Suggest quotes or plan | A signed-in writer. Select **Codex CLI** or pass `--provider codex_cli`. Claude Code is the default. |
 | Generate backgrounds | ComfyUI Portable with SaveImageWebsocket, NVIDIA GPU (tested with 4 GB VRAM) and the selected workflow's weights |
 | Narrate and assemble reels | Kokoro model and voices, FFmpeg and FFprobe on PATH |
 
-Install ComfyUI Portable separately. See [local models](USAGE.md#local-models) for paths, file sizes and download commands.
+Set **Model download folder** at the top of **Local models** to choose a shared location for Instagram and Manhua. Saving changes where both workflows look for files and leaves existing files in place.
+
+Track each download directly in **Local models**. The progress bar changes to **Installed** after verification, and failed downloads offer **Retry** on the same page.
+
+The **Local models** page marks the bundled 4 GB image workflows and CPU narration. Expand the comparison for higher-memory alternatives. The page groups the files required by your configured Instagram and Manhua workflows and hides unused alternatives. Install ComfyUI Portable separately. See [local models](USAGE.md#local-models) for paths, file sizes and download commands.
 
 ## Try a post with Codex
 
@@ -82,7 +97,9 @@ Nothing is uploaded automatically — export is upload-ready for Instagram.
 ## Project layout
 
 ```
-packages/mcg-core/      models, config, layout, infra, C:\AI path resolution
+packages/mnp-*/         Manhua story, media, command and web packages
+manhua/                 Manhua regression suite and historical reference guides
+packages/mcg-core/      shared Codex client, models, config, layout, infra, C:\AI path resolution
 packages/mcg-content/   LLM providers (codex_cli, claude_cli, antigravity_cli), suggest/select/plan, gates
 packages/mcg-produce/   ComfyUI client + workflows, Kokoro TTS, typography, post/reel assembly, export
 packages/mcg-web/       FastAPI + Jinja operator UI
@@ -108,7 +125,11 @@ python -m pip install --group dev
 python -m ruff check .
 python -m ruff format --check .
 lint-imports --config .importlinter
-python -m pytest
+python -m pytest -m "not live"
+lint-imports --config manhua/.importlinter
+Push-Location manhua
+python -m pytest -m "not live"
+Pop-Location
 ```
 
 ## License

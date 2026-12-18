@@ -1,0 +1,20 @@
+<article class="gate gate-{{ g.status }} sev-{{ g.severity }}">
+  <h4>{{ g.title }}
+    <span class="tag sev">{{ g.severity_label }}</span>
+    <span class="tag st-{{ g.status }}">{{ g.status_label }}</span>
+  </h4>
+  <p class="meta"><code>{{ g.name }}</code> — {{ g.measures }}</p>
+  <p>{{ g.summary }}</p>
+  {% if g.note %}<p class="note">{{ g.note }}</p>{% endif %}
+  {% if g.findings %}
+  <ul class="findings">
+    {% for f in g.findings %}<li{% if not f.translated %} class="raw"{% endif %}>{{ f.text }}</li>{% endfor %}
+  </ul>
+  {% if g.truncated %}<p class="meta">The report keeps the first 20 findings of each gate; there may be more.</p>{% endif %}
+  {% endif %}
+  {% if g.chapters %}
+  <p class="meta">Read in the transcript:
+    {% for ch in g.chapters %}<a href="{{ story_url(story.rel, part=part_no, section='transcript') }}#{{ ch }}">{{ ch }}</a>{% if not loop.last %}, {% endif %}{% endfor %}
+  </p>
+  {% endif %}
+</article>

@@ -1,0 +1,76 @@
+{% extends "base.html" %}
+{% block title %}Archive{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>Archive</h1>
+    <p class="lede">Stories taken out of the Library and kept, in <code>{{ archive_dir }}</code> under <code>{{ settings.stories_root }}</code>. An archived story is not listed, offered or run; Restore puts it back where it was, every file as it left.</p>
+  </div>
+</div>
+
+{% if deleted %}<div class="banner ok" role="status"><p>Deleted <code>{{ deleted }}</code> from the archive.</p></div>{% endif %}
+{% for name in trash %}
+<div class="banner warn" role="alert"><p>A deletion stopped part way and left files in <code>{{ archive_dir }}/{{ name }}</code> — a file there may have been open in another program. Delete that folder by hand.</p></div>
+{% endfor %}
+
+{% if not entries %}
+<section class="panel" aria-labelledby="empty-h">
+  <h2 id="empty-h">Nothing archived</h2>
+  <p>Archive a story from the <a href="{{ library_url | default('/') }}">Library</a> to take it out of the list without deleting it.</p>
+</section>
+{% else %}
+<section aria-labelledby="archived-h">
+  <h2 id="archived-h" class="visually-hidden">Archived stories</h2>
+  <div class="table-wrap">
+  <table class="stories archived">
+    <thead>
+      <tr>
+        <th scope="col">Story</th>
+        <th scope="col">Verdict</th>
+        <th scope="col">Parts</th>
+        <th scope="col" class="num">Chapters</th>
+        <th scope="col">Spend</th>
+        <th scope="col">Archived</th>
+        <th scope="col"><span class="visually-hidden">Actions</span></th>
+      </tr>
+    </thead>
+    <tbody>
+    {% for a in entries %}
+      {% set s = a.story %}
+      <tr>
+        <td class="story-cell">
+          <strong>{{ s.title if s and s.title else a.name }}</strong>
+          <div class="meta">{% if s %}<span class="kind">{{ s.kind_label }}</span> · {% endif %}from <code>{{ a.recorded.origin }}</code>{% if a.name != a.recorded.origin.split('/')[-1] %} · kept as <code>{{ a.name }}</code>{% endif %}</div>
+          {% if s and s.premise %}<p class="premise">{{ s.premise }}</p>{% endif %}
+          {% if not s %}<p class="note problem">This folder does not look like a story: no bundle, outline or checkpoint in it.</p>{% endif %}
+          {% if a.origin_taken %}<p class="note warn-text">A folder <code>{{ a.recorded.origin }}</code> is in the stories root again, so Restore is refused until it is moved or renamed.</p>{% endif %}
+        </td>
+        <td>
+          {% if s and s.verdict %}<span class="badge {{ s.verdict | verdict_class }}">{{ s.verdict | verdict_title }}</span>
+          {% elif s and s.kind == 'outline' %}<span class="badge v-none">Not generated</span>
+          {% else %}<span class="badge v-none">None</span>{% endif %}
+        </td>
+        <td>
+          {% if s and s.kind == 'multipart' %}{{ s.parts_written }} of {{ s.parts_total }} written
+          {% elif s and s.kind == 'outline' %}{{ s.parts_total }} planned
+          {% elif s and s.kind == 'bundle' %}1
+          {% else %}—{% endif %}
+        </td>
+        <td class="num">{{ (s.chapters | number) if s else '—' }}</td>
+        <td>{% if s and s.spend %}{{ s.spend.total_usd | usd }}<div class="meta">{{ s.spend.calls | number }} calls</div>{% else %}<span class="muted">unknown</span>{% endif %}</td>
+        <td class="dates">{% if a.recorded.archived_at %}{{ a.recorded.archived_at | when }}{% else %}<span class="muted">not recorded</span>{% endif %}</td>
+        <td class="row-actions">
+          <form method="post" action="/archive/restore">
+            <input type="hidden" name="entry" value="{{ a.name }}">
+            <button type="submit"{% if a.origin_taken %} disabled title="a folder of that name is in the stories root"{% endif %}>Restore</button>
+          </form>
+          <a class="button danger" href="/archive/delete?entry={{ a.name | urlencode }}">Delete…</a>
+        </td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+</section>
+{% endif %}
+{% endblock %}

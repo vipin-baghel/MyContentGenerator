@@ -1,0 +1,62 @@
+{% extends "base.html" %}
+{% block title %}Review production · {{ title }}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>Produce “{{ title }}”?</h1>
+    <p class="lede"><code>{{ rel }}</code> — what <code>mnp-produce run</code> would do, from its own free pre-flight. Nothing has started.</p>
+  </div>
+</div>
+
+{% for p in problems %}<div class="banner warn" role="alert"><p>{{ p }}</p></div>{% endfor %}
+
+<section class="panel" aria-labelledby="checks-h">
+  <h2 id="checks-h">Checks</h2>
+  <ul class="checks">
+    {% for c in checks %}
+    <li><span class="{{ 'ok' if c.ok else ('problem' if c.fatal else 'warn-text') }}">{{ 'ok' if c.ok else ('fails' if c.fatal else 'note') }}</span> <strong>{{ c.name }}</strong> — {{ c.detail }}</li>
+    {% endfor %}
+  </ul>
+</section>
+
+{% if estimate %}
+<section class="panel" aria-labelledby="price-h">
+  <h2 id="price-h">Price, time and disk</h2>
+  <dl class="facts">
+    <dt>Narration</dt><dd><code>{{ estimate.tts_provider }}</code> · {{ estimate.chars | number }} characters (<a href="/settings">change the provider</a>)</dd>
+    <dt>Images</dt><dd><code>{{ estimate.image_provider }}</code> · {{ estimate.scene_images | number }} scene images and {{ estimate.sheets | number }} reference sheets</dd>
+    <dt>Cost</dt><dd><strong>{{ estimate.total_usd | usd }}</strong>{% for line in estimate.lines if line.usd %} · {{ line.stage }} {{ line.usd | usd }}{% endfor %}{% if not paid %} — nothing is billed{% endif %}</dd>
+    <dt>Time</dt><dd>about {{ estimate.total_s | duration }}, projected, not measured</dd>
+    <dt>Disk</dt><dd>about {{ (estimate.disk_needed_bytes / 1073741824) | round(1) }} GB free needed</dd>
+    {% if estimate.duration %}<dt>Running time</dt><dd>{{ estimate.duration.final_s | duration }} against a target of {{ estimate.duration.target_s | duration }}{% if not estimate.duration.within %} — <span class="warn-text">{{ estimate.duration.advice }}</span>{% endif %}</dd>{% endif %}
+    <dt>Project</dt><dd><code>{{ payload.project }}</code>{% if continues %} — <strong>continues this production</strong> (<code>--resume</code>): nothing already narrated, drawn or rendered is made again{% endif %}</dd>
+    {% if chapters %}<dt>Chapters</dt><dd>{{ chapters }} only — loudness and the merge wait until every chapter is rendered</dd>{% endif %}
+  </dl>
+  {% for line in estimate.lines if line.note %}<p class="note meta">{{ line.stage }}: {{ line.note }}</p>{% endfor %}
+</section>
+{% endif %}
+
+{% if fatal %}
+<div class="banner warn" role="alert"><p>{{ fatal | length }} check{{ '' if fatal | length == 1 else 's' }} fail{{ 's' if fatal | length == 1 else '' }}, so this production cannot start. Fix {{ 'it' if fatal | length == 1 else 'them' }} and review again.</p></div>
+{% else %}
+<section class="panel" aria-labelledby="confirm-h">
+  <h2 id="confirm-h">Start it</h2>
+  <form method="post" action="/produce/start" class="confirm-produce">
+    <input type="hidden" name="story" value="{{ rel }}">
+    <input type="hidden" name="chapters" value="{{ chapters }}">
+    <input type="hidden" name="project" value="{{ payload.project }}">
+    <input type="hidden" name="digest" value="{{ digest }}">
+    <div class="field">
+      <label for="max-cost">Cost ceiling, USD{% if not ceiling_required %} (optional){% endif %}</label>
+      <input type="number" id="max-cost" name="max_cost" min="0" step="0.01" value="{{ max_cost }}"{% if ceiling_required %} required{% endif %}>
+      <p class="help">mnp-produce stops at a chapter boundary when it is reached. {% if not paid %}Nothing here costs money, so none is needed.{% endif %}</p>
+    </div>
+    <label class="radio"><input type="checkbox" name="confirm" value="on" required> {% if paid %}Spend about {{ estimate.total_usd | usd }} producing this bundle{% else %}Produce this bundle on this machine (free; it runs for {{ estimate.total_s | duration }} or so){% endif %}</label>
+    <div class="actions">
+      <button type="submit" class="primary">Start production</button>
+      <a class="button" href="/produce">Cancel</a>
+    </div>
+  </form>
+</section>
+{% endif %}
+{% endblock %}

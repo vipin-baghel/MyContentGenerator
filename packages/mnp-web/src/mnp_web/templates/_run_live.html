@@ -1,0 +1,116 @@
+{# The part of the Run screen that changes while the run goes: redrawn by
+   static/run.js from /runs/{id}/live on each event. #}
+{% set status_class = {'succeeded': 'v-pass', 'failed': 'v-fail', 'interrupted': 'v-warn', 'stopped': 'v-warn', 'running': 'v-run', 'queued': 'v-none'} %}
+<section class="panel run-head" aria-labelledby="status-h">
+  <h2 id="status-h" class="visually-hidden">Status</h2>
+  <div class="verdict-line">
+    <span class="badge big {{ status_class.get(job.status, 'v-none') }}">{{ job.status | capitalize }}</span>
+    <p>
+    {% if job.status == 'queued' %}Waiting for a free slot: this server runs {{ plural(request.app.state.settings.max_concurrent_runs, 'run') }} at a time.
+    {% elif job.status == 'running' %}{% if view.current %}{{ view.current.label }}{% if view.current.total %}: {{ view.current.unit or 'step' }} {{ view.current.index }} of {{ view.current.total }}{% endif %}.{% else %}Starting.{% endif %}
+    {% if view.projected_finish %}Projected to finish about {{ view.projected_finish | when }}{% if view.remaining_s is not none %}, {{ view.remaining_s | duration }} after the last heartbeat{% endif %}.{% endif %}
+    {% elif regen and job.is_terminal %}{% if regen.kept %}Finished: the new {{ regen.chapter_id }} was kept, and its {{ 'part' if regen.parts and regen.parts > 1 else 'bundle' }} re-stamped <span class="badge {{ regen.verdict | verdict_class }}">{{ regen.verdict | verdict_title }}</span>.{% else %}Finished: the new {{ regen.chapter_id }} was discarded, and the chapter as it stood is kept — its bundle was not touched.{% endif %}
+    {% elif audit and job.is_terminal %}Finished: <span class="badge {{ audit.verdict | verdict_class }}">{{ audit.verdict | verdict_title }}</span> {{ audit.sentence }}
+    {% elif job.status == 'succeeded' %}Finished{% if job.verdict %} with the verdict <span class="badge {{ job.verdict | verdict_class }}">{{ job.verdict | verdict_title }}</span>{% endif %}.
+    {% elif job.status == 'failed' %}Failed{% if job.verdict %} — it finished its work, with the verdict <span class="badge {{ job.verdict | verdict_class }}">{{ job.verdict | verdict_title }}</span>{% endif %}.
+    {% elif job.status == 'stopped' %}Stopped on request.
+    {% elif job.status == 'interrupted' %}Interrupted: the process ended without reporting an outcome. Nothing resumes it automatically.
+    {% endif %}
+    </p>
+  </div>
+  <dl class="facts wide">
+    <dt>Story</dt><dd>{% if story and story.rel and story.readable %}<a href="{{ story_url(story.rel) }}">{{ story.rel }}</a>{% elif story and story.rel %}<code>{{ story.rel }}</code> <span class="meta">(nothing to read there yet)</span>{% elif story %}<code>{{ story.path }}</code>{% else %}—{% endif %}</dd>
+    <dt>Started</dt><dd>{{ job.started_at | stamp }}{% if not job.started_at %} (not yet){% endif %}</dd>
+    <dt>Elapsed</dt><dd>{{ elapsed | duration }}</dd>
+    {% if job.ended_at %}<dt>Ended</dt><dd>{{ job.ended_at | stamp }}</dd>{% endif %}
+    {% if job.verdict %}<dt>Verdict</dt><dd><span class="badge {{ job.verdict | verdict_class }}">{{ job.verdict | verdict_title }}</span></dd>{% endif %}
+    {% if job.exit_code is not none %}<dt>Exit code</dt><dd>{{ job.exit_code }}</dd>{% endif %}
+  </dl>
+  {% if job.error %}<p class="banner problem">{{ job.error }}</p>{% endif %}
+  {% if job.status == 'running' and view.beats %}
+  <div class="heartbeat" role="status">
+    <p class="meta">Heartbeat at {{ view.beats[0].when or 'an unknown time' }} (mnp-story sends one a minute):</p>
+    <ul class="plain">
+      {% for b in view.beats %}
+      <li><strong>{{ b.label }}</strong>{% if b.chapter_id %} <code>{{ b.chapter_id }}</code>{% elif b.arc_id %} <code>{{ b.arc_id }}</code>{% endif %}{% if b.detail %} — {{ b.detail }}{% endif %}:
+        {% if b.in_call and b.call_s is not none %}{{ b.call_s | duration }} into its current call{% elif b.stage_s is not none %}between calls, {{ b.stage_s | duration }} into this pass{% else %}working{% endif %}.</li>
+      {% endfor %}
+    </ul>
+    {% if view.projected_finish %}<p class="meta">Projected finish {{ view.projected_finish | when }}: the estimate for what this run buys, corrected by the pace it has kept so far{% if view.pace %} ({{ '%.2f' | format(view.pace) }}× the measured time){% endif %}.</p>{% endif %}
+  </div>
+  {% endif %}
+  {% if stall %}<p class="banner warn-box" role="alert"><strong>Possibly stalled.</strong> {{ stall }}</p>{% endif %}
+  {% if view.start and view.start.estimate_usd is defined and view.start.estimate_usd is not none %}<p class="meta">Priced before it started at up to {{ view.start.estimate_usd | usd }}{% if view.start.resume %}, for what was left{% endif %}{% if view.start.ceiling_inherited %}; no ceiling was named, so it runs under the one its checkpoint's run was given{% endif %}.{% if view.finish and view.finish.removed %} <code>--force</code> deleted {{ plural(view.finish.removed | length, 'file') }} the previous story left, once the new story was written.{% elif view.start.removes %} <code>--force</code> deletes {{ plural(view.start.removes | length, 'file') }} the previous story left once the new story is written{% if job.is_terminal %}: it was not, so they are all still there{% endif %}.{% endif %}</p>{% endif %}
+  {% if regen %}
+  {% include "_run_regen.html" %}
+  {% elif audit %}
+  {% include "_run_audit.html" %}
+  {% endif %}
+  {% if gate_stop %}
+  {# run.finish.gate_stop (PRD 6.8): the policy, not the operator, left these parts unwritten. #}
+  <div class="banner warn-box gate-stop" role="note">
+    <p><strong>Stopped at part {{ gate_stop.part }}.</strong> It failed its gates under <code>--gate-failure fail</code>, which buys no repair, so the run wrote its bundle — stamped fail, for inspection — and no part after it: {% if gate_stop.withheld | length == 1 %}part {{ gate_stop.withheld[0] }} was{% else %}parts {{ gate_stop.withheld | join(', ') }} were{% endif %} left unwritten.</p>
+    {% if gate_stop.reason %}<p class="meta">{{ gate_stop.reason }}.</p>{% endif %}
+    <p>To go on, fix part {{ gate_stop.part }} — by hand on the Edit screen and validate it, or by regenerating a chapter — or resume this story with <code>--gate-failure regenerate</code>, which repairs part {{ gate_stop.part }} under that policy before it writes the parts after it.</p>
+  </div>
+  {% endif %}
+  {% if job.command == 'produce' and view.finish and view.finish.waiting_for_images %}
+  {# run.finish.waiting_for_images: the `manual` image provider asked for images. #}
+  <div class="banner warn-box" role="note">
+    <p><strong>Waiting for {{ view.finish.waiting_for_images }} image(s).</strong> Make each one in your image tool (Google Flow or any other) as <code>{{ view.finish.requests }}</code> lists — the file name to save it under, the prompt, the shape, and the character portraits to attach — and save them in that file's folder. Nothing was spent.</p>
+    <p>Then start the production again from the Produce screen: it takes the images that are there, asks again for any still missing, and goes on to the video.</p>
+  </div>
+  {% endif %}
+  {% if job.is_terminal and story and story.rel and story.readable %}
+  <p><a class="button primary" href="{{ story_url(story.rel) }}">Read the story</a>{% for href, label in continuations %} <a class="button" href="{{ href }}">{{ label }}</a>{% endfor %}</p>
+  {% if continuations %}<p class="meta">Each continues this story's checkpoint with <code>--resume</code>: the form is filled in from this run's settings, and the review shows the price of only what it adds before anything is spent.</p>{% endif %}
+  {% endif %}
+</section>
+
+<section class="panel" aria-labelledby="spend-h">
+  <h2 id="spend-h">Spend</h2>
+  {% if view.spent_usd is not none %}
+  <p class="price"><strong>{{ view.spent_usd | usd }}</strong>{% if view.max_cost %} of a {{ view.max_cost | usd }} ceiling{% endif %}
+    <span class="meta">· {{ plural(view.calls or 0, 'call') }}{% if view.failed_calls %}, {{ view.failed_calls }} failed{% endif %}</span></p>
+  {% if view.share_of_ceiling is not none %}<meter min="0" max="1" low="0.7" high="0.9" optimum="0" value="{{ [view.share_of_ceiling, 1] | min }}">{{ (view.share_of_ceiling * 100) | round | int }}%</meter>{% endif %}
+  {% if view.unknown_cost_calls %}<p class="warn-text">{{ plural(view.unknown_cost_calls, 'call') }} of unknown cost (a timeout, or a call cut off mid-way), so this is a floor{% if view.assumed_usd %}. The ceiling assumes about {{ view.assumed_usd | usd }} for {{ 'it' if view.unknown_cost_calls == 1 else 'them' }} and counts that too, so it stands at {{ view.counted_usd | usd }}{% if view.max_cost %} of {{ view.max_cost | usd }}{% endif %}{% endif %}.</p>
+  {% elif view.assumed_usd %}<p class="warn-text">The ceiling also counts about {{ view.assumed_usd | usd }} assumed for calls of unknown cost, so it stands at {{ view.counted_usd | usd }}{% if view.max_cost %} of {{ view.max_cost | usd }}{% endif %}.</p>{% endif %}
+  {% else %}
+  <p class="meta">Nothing reported yet.{% if view.max_cost %} Ceiling {{ view.max_cost | usd }}.{% endif %}</p>
+  {% endif %}
+</section>
+
+<section class="panel" aria-labelledby="passes-h">
+  <h2 id="passes-h">Progress</h2>
+  {% if view.steps %}
+  <ol class="passes">
+    {% for s in view.steps %}
+    <li class="pass pass-{{ s.state }}">
+      <span class="pass-state">{{ {'done': 'done', 'active': 'now', 'pending': 'to come', 'halted': 'stopped here', 'skipped': 'not run here'}.get(s.state, s.state) }}</span>
+      <strong>{{ s.label }}</strong>
+      {% set bar = s.bar %}
+      {% if s.total %}<span class="meta">{{ s.unit or 'step' }} {{ s.index }} of {{ s.total }}{% if s.in_scope %} · {{ bar[0] }} of {{ s.in_scope }} written by this run{% endif %}</span>{% endif %}
+      {% if bar %} <progress max="{{ bar[1] }}" value="{{ bar[0] }}">{{ bar[0] }}/{{ bar[1] }}</progress>{% endif %}
+      {% if s.round %}<span class="meta">round {{ s.round }}{% if s.rounds %} of at most {{ s.rounds }}{% endif %}{% if s.parts and s.parts > 1 %}, part {{ s.part }} of {{ s.parts }}{% endif %}</span>{% elif s.parts and s.parts > 1 %}<span class="meta">part {{ s.part }} of {{ s.parts }}</span>{% endif %}
+      {% if s.detail and s.state in ('active', 'halted') %}<div class="meta">{{ s.detail }}</div>{% endif %}
+    </li>
+    {% endfor %}
+  </ol>
+  {% else %}<p class="meta">No passes to show for <code>{{ job.command }}</code>.</p>{% endif %}
+  {% for note in view.notes %}<p class="note">{{ note }}</p>{% endfor %}
+</section>
+
+<section class="panel" aria-labelledby="problems-h">
+  <h2 id="problems-h">Warnings and errors <span class="meta">({{ view.problems | length }} in the event stream)</span></h2>
+  {# Two counts that are not the same thing: the lines the run logged as warnings or errors, listed here, and the story's own warnings that run.finish reports — the continuity notes its bundle keeps. #}
+  {% set story_warnings = view.finish.warnings if job.command == 'generate' and view.finish and view.finish.warnings is number and view.finish.warnings is not boolean else none %}
+  {% if story_warnings %}
+  <p>The story itself carries {{ plural(story_warnings, 'warning') }}, as the run reported when it finished: its continuity notes, the audit's and the record's, kept in the bundle's <code>quality_report.json</code>{% if story and story.rel and story.readable %} and read on the story's <a href="{{ story_url(story.rel, section='continuity') }}">Continuity</a> tab{% endif %}. They are not the lines {{ 'below' if view.problems else 'of the event stream' }}, which are what the run logged as it went.</p>
+  {% endif %}
+  {% if view.problems %}
+  <ul class="problems-list">
+    {% for line in view.problems[-30:] %}<li class="log-{{ line.level }}"><span class="log-when">{{ line.when }}</span> {{ line.message }}</li>{% endfor %}
+  </ul>
+  {% if view.problems | length > 30 %}<p class="meta">The latest 30; every one is in the event log below.</p>{% endif %}
+  {% else %}<p class="meta">None so far.</p>{% endif %}
+</section>

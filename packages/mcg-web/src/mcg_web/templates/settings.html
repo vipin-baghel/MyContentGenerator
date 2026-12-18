@@ -2,27 +2,95 @@
 {% block title %}Settings · MyContentGenerator{% endblock %}
 {% block content %}
 <h1>Settings</h1>
-<section class="panel">
+<section class="panel" id="local-models" data-root="{{ prefix }}">
   <h2>Local models</h2>
-  <p>Choose one image workflow and download its missing files. Reels with narration also need both Kokoro files. ComfyUI Portable requires a separate installation.</p>
-  <p class="hint">Detection checks file sizes. Existing files are never replaced. <a href="/settings">Check again</a></p>
-  <table class="table">
-  {% for m in models %}
-    <tr><td>{{ m.group }}<br><a href="{{ m.url }}" target="_blank" rel="noopener noreferrer">Source</a></td>
-    <td class="small" style="overflow-wrap:anywhere">{{ m.path }}<br>{{ m.size|filesizeformat }}</td>
-    <td>{{ m.state }}
-    {% if m.state == "missing" %}
-    <form method="post" action="/settings/models/{{ m.key }}">
-      <button class="button" type="submit">Download {{ m.size|filesizeformat }}</button>
-    </form>
-    {% endif %}</td></tr>
-  {% else %}<tr><td>Could not read model inventory. Run mcg-produce models for details.</td></tr>{% endfor %}
-  </table>
+  <form method="post" action="{{ prefix }}/settings/model-folder" class="row">
+    <label style="flex:1 1 320px">Model download folder
+      <input type="text" name="folder" value="{{ model_folder }}" required spellcheck="false"
+             aria-describedby="model-folder-help">
+    </label>
+    <button type="submit" class="button primary">Save folder</button>
+  </form>
+  <p id="model-folder-help" class="hint">Enter an absolute local path. Saving creates the folder and sets it for both workspaces.
+    Existing files stay in place. ComfyUI uses <code>comfyui\ComfyUI_windows_portable\ComfyUI\models</code>
+    and Kokoro uses <code>kokoro</code> inside this folder.</p>
+  {% if prefix %}<p><a href="/settings">Manhua settings and media providers</a></p>{% endif %}
+  <p>Download one file at a time. Progress and installation status appear below.</p>
+  <p class="hint">Detection checks file sizes. Existing files are never replaced. <a href="{{ prefix }}/settings">Check again</a></p>
+  {% set names = {"zimage_turbo":"Z-Image Turbo", "sd15":"SD 1.5", "kokoro":"Kokoro"} %}
+  {% set roles = {"zimage":"Image generator", "qwen":"Text encoder", "vae":"Image decoder", "counterfeit":"Image checkpoint", "kokoro":"Speech engine", "voices":"Voice data"} %}
+  {% if models is none %}
+    <p>Could not read model inventory. Run mcg-produce models for details.</p>
+  {% elif not models %}
+    <p>No catalog downloads are required for these settings.</p>
+  {% else %}
+  <p class="model-summary" aria-live="polite"><strong data-installed>{{ models|selectattr("state", "equalto", "present")|list|length }}</strong> of {{ models|length }} files installed</p>
+  {% for group, files in models|groupby("group") %}
+    <h3>{{ names.get(group, group) }}</h3>
+    {% if group == "kokoro" %}
+    <p><span class="pill st-done">CPU</span> Narration uses system memory and needs no dedicated GPU VRAM.</p>
+    {% elif group in ("zimage_turbo", "sd15") %}
+    <p><span class="pill st-done">4 GB VRAM</span> Tested on an RTX 3050 Laptop with the bundled Instagram workflow.
+      {% if group == "zimage_turbo" %}Uses INT8 image weights and an FP8 text encoder.{% endif %}
+      Larger images or additional Manhua nodes can use more memory.</p>
+    {% endif %}
+    <div class="model-list">
+    {% for m in files %}
+      {% set role = roles.get(m.key, m.key) %}
+      <div class="model-file" data-model="{{ m.key }}" data-state="{{ m.state }}">
+        <div>
+          <strong>{{ role }}</strong> <span class="hint">{{ m.size|filesizeformat }} &middot;
+            <a href="{{ m.url }}" target="_blank" rel="noopener noreferrer">Source</a></span>
+          <div class="hint model-path">{{ m.path }}</div>
+        </div>
+        <div class="model-action">
+          <span role="status" data-message class="{{ 'pill st-done' if m.state == 'present' else 'hint' }}">
+            {% if m.state == "present" %}Installed{% elif m.state == "size mismatch" %}File size mismatch{% elif m.key in downloads %}Downloading…{% endif %}
+          </span>
+          {% if m.state == "missing" %}
+          <progress hidden max="100" aria-label="{{ role }} download"></progress>
+          <form method="post" action="{{ prefix }}/settings/models/{{ m.key }}" data-download
+                data-job="{{ downloads.get(m.key, '') }}">
+            <button class="button primary" type="submit" aria-label="Download {{ role }}">Download</button>
+          </form>
+          {% endif %}
+        </div>
+      </div>
+    {% endfor %}
+    </div>
+  {% endfor %}
+  {% endif %}
+  <details class="model-guide">
+    <summary><strong>Compare image models for GPUs above 4 GB</strong></summary>
+    <p>These optional models need separate workflows. They are not installed or offered for download here.
+      Each is worth testing on your own prompts before switching.</p>
+    <p class="hint">VRAM is GPU memory. Download sizes above are disk space.
+      Peak usage depends on resolution, precision, batch size and how much work moves to system memory.
+      Leave room for the display and other apps.</p>
+    <table class="table">
+      <thead><tr><th scope="col">Local model</th><th scope="col">VRAM</th><th scope="col">When to consider it</th></tr></thead>
+      <tbody>
+        <tr><td>FLUX.2 [klein] 4B</td>
+          <td><strong>About 13 GB</strong><br>Publisher estimate</td>
+          <td>Fast image generation and reference-based edits for recurring characters.
+            <a href="https://docs.bfl.ai/flux_2/flux2_overview" target="_blank" rel="noopener noreferrer">Model overview</a></td></tr>
+        <tr><td>ERNIE-Image-Turbo</td>
+          <td><strong>16.0 GB</strong> peak with NVFP4 and an NF4 text encoder<br><strong>31.1 GB</strong> peak with BF16</td>
+          <td>Quick scene variations. The smaller configuration uses Blackwell hardware.
+            <a href="https://huggingface.co/blog/nunchaku-diffusers" target="_blank" rel="noopener noreferrer">RTX PRO 6000 benchmark</a></td></tr>
+        <tr><td>FLUX.1 [dev]</td>
+          <td><strong>17.281 GB</strong> peak with bitsandbytes 4-bit<br><strong>36.166 GB</strong> peak with BF16</td>
+          <td>Detailed backgrounds with complex lighting and composition.
+            <a href="https://huggingface.co/blog/diffusers-quantization" target="_blank" rel="noopener noreferrer">H100 benchmark</a></td></tr>
+      </tbody>
+    </table>
+    <p class="hint">The two benchmarks used 1024 &times; 1024 images in Diffusers.
+      These figures describe specific runs, not minimum GPU capacities or guaranteed ComfyUI results.</p>
+  </details>
 </section>
-<section class="panel">
+<section class="panel" id="machine-checks">
   <h2>This machine</h2>
-  <p class="hint">From <code>mcg-produce doctor</code>. ComfyUI and Kokoro are used where they are in <code>C:\AI</code>;
-    only explicit model downloads add files.</p>
+  <p class="hint">From <code>mcg-produce doctor</code>. Only explicit downloads add model files.</p>
   <table class="table">
     {% for c in checks %}
     <tr><td><span class="pill {{ 'st-done' if c.ok else ('st-failed' if c.required else 'st-lost') }}">{{ 'ok' if c.ok else ('missing' if c.required else 'optional') }}</span></td>
@@ -40,7 +108,7 @@
     {% endfor %}
   </table>
 </section>
-<section class="panel">
+<section class="panel" id="voice-list">
   <h2>Voices</h2>
   <p class="small">{{ voices|join(", ") }}</p>
   <p class="hint">Default voice and everything else: <code>config/mcg.yaml</code> (see <code>config/mcg.example.yaml</code>).</p>
@@ -50,4 +118,5 @@
   <pre class="cmd">{{ styles }}</pre>
 </section>
 <p class="hint">Batches: <code>{{ root }}</code> · working directory: <code>{{ cwd }}</code></p>
+<script src="{{ prefix }}/static/models.js" defer></script>
 {% endblock %}

@@ -1,0 +1,181 @@
+{% extends "base.html" %}
+{% block title %}Review before spending{% endblock %}
+{% block content %}
+{% set e = estimate %}
+{% set lo, hi = e.low or {}, e.high or {} %}
+{% set quoted = e.confirmation_uses or 'high' %}
+{% set plan = pre.plan or {} %}
+<nav class="crumbs" aria-label="Breadcrumb"><a href="/new">New story</a> <span aria-hidden="true">›</span> Review</nav>
+<h1>Review before spending</h1>
+<p class="lede">This is what <code>mnp-story {{ review.command }}</code> will do, from its own free pre-flight{% if pre %} (<code>{{ review.command }} --dry-run --json</code>){% endif %}. Nothing has been spent. The run starts only when you confirm below.</p>
+
+{% if review.notice %}<p class="banner warn-box" role="status">{{ review.notice }}</p>{% endif %}
+{% if problems %}
+<div class="banner problem" role="alert"><ul>{% for p in problems %}<li>{{ p }}</li>{% endfor %}</ul></div>
+{% endif %}
+
+<section class="panel" aria-labelledby="what-h">
+  <h2 id="what-h">What will run</h2>
+  <dl class="facts wide">
+    <dt>Command</dt><dd><code>mnp-story {{ review.command }}</code>{% if review.command == 'outline' %} — the blueprint and arc outline, for review{% elif review.command == 'generate' %} — the whole story, through the quality gates{% endif %}</dd>
+    {% include "_backend_fact.html" %}
+    {# What the folder's checkpoint is, as `show --what checkpoint` reads it. #}
+    {% set kind = folder.continuation if folder and pre.resume else none %}
+    {% if review.resumes_run_id %}<dt>Continues</dt><dd><a href="/runs/{{ review.resumes_run_id }}">run {{ review.resumes_run_id }}</a>{% if pre.resume %}, from its checkpoint (<code>--resume</code>){% endif %}</dd>
+    {% elif pre.resume %}<dt>Continues</dt><dd>{% if kind == 'prose' %}the outline in{% elif kind == 'part' %}the story in parts in{% else %}the unfinished run in{% endif %} {% if bundle_rel %}<a href="{{ story_url(bundle_rel) }}"><code>{{ bundle_rel }}</code></a>{% else %}<code>{{ pre.bundle }}</code>{% endif %}, from its checkpoint (<code>--resume</code>)</dd>{% endif %}
+    {% if pre.checkpoint %}<dt>Spent so far</dt><dd>{{ pre.checkpoint.spent_usd | usd }} over {{ plural(pre.checkpoint.calls, 'call') }}, {{ plural(pre.checkpoint.chapters_written, 'chapter') }} written{% if pre.checkpoint.assumed_usd %}, and about {{ pre.checkpoint.assumed_usd | usd }} assumed for calls of unknown cost (a timeout reports none){% endif %} — held in the checkpoint, and counted against the ceiling below</dd>
+    {% set kept = [] %}
+    {% if pre.checkpoint.blueprint %}{% set _ = kept.append('the blueprint') %}{% endif %}
+    {% if pre.checkpoint.outline %}{% set _ = kept.append('the arc outline') %}{% endif %}
+    {% if pre.checkpoint.chapter_plans %}{% set _ = kept.append(plural(pre.checkpoint.chapter_plans, 'chapter plan')) %}{% endif %}
+    {% if pre.checkpoint.chapters_written %}{% set _ = kept.append(plural(pre.checkpoint.chapters_written, 'chapter')) %}{% endif %}
+    {% if kept %}<dt>Kept</dt><dd>{{ kept | join(', ') }} — the checkpoint holds {{ 'it' if kept | length == 1 else 'them' }}, so {{ 'it is' if kept | length == 1 else 'they are' }} not bought again{% if kind == 'prose' %}: the blueprint and outline you reviewed are the ones the prose is written from{% endif %}</dd>{% endif %}
+    {% if pre.checkpoint.agreed and pre.checkpoint.agreed.scope == 'outline' %}<dt>From an outline</dt><dd>The checkpoint is an outline's{% if not pre.checkpoint.outline %}, which stopped before its arc outline{% endif %}{% if not pre.checkpoint.blueprint %} — and before its blueprint{% endif %}. Continuing it buys {% if not pre.checkpoint.blueprint %}the blueprint, {% endif %}{% if not pre.checkpoint.outline %}the arc outline, {% endif %}the chapter plans and every chapter's prose{% if not pre.checkpoint.outline %}: the whole story but what the outline finished, not only the rest of an outline{% endif %}.</dd>{% endif %}
+    {% endif %}
+    {% if pre.resume and confirmation %}<dt>Confirmation</dt><dd>{% if confirmation.required %}<strong>Required</strong>: {{ confirmation.reason or 'it buys more than its run was confirmed for' }}. mnp-story asks for this itself, and refuses it unattended; the confirmation below is that answer (<code>--yes</code>).{% else %}mnp-story would not ask: this resume stays within what its run was confirmed for. This server asks anyway, below, for the price of what is left — and starts it without <code>--yes</code>, so mnp-story still holds it to what its run agreed to.{% endif %}</dd>{% endif %}
+    {% if bundle_rel %}<dt>Into</dt><dd><code>{{ bundle_rel }}</code> under the stories root</dd>{% elif pre.bundle %}<dt>Into</dt><dd><code>{{ pre.bundle }}</code></dd>{% endif %}
+    {% if review.options.premise %}<dt>Premise</dt><dd class="premise">{{ review.options.premise }}</dd>{% endif %}
+    {% if review.values.config %}<dt>Preset</dt><dd><code>{{ review.values.config }}</code> as it is now: the run is given a copy of it, so editing or deleting the preset later changes nothing this run was confirmed with</dd>{% endif %}
+    {% if sent %}<dt>Options</dt><dd><ul class="plain flags">{% for a in sent %}<li><code>{{ a }}</code></li>{% endfor %}</ul>
+      <span class="meta">Plus, set by this server: <code>--log-json</code>{% if gives_yes %}, and <code>--yes</code> once you confirm — mnp-story asks before this run spends{% else %}; no <code>--yes</code>, which mnp-story does not ask for here{% endif %}.</span></dd>{% endif %}
+  </dl>
+</section>
+
+{% if pre %}
+<section class="panel" aria-labelledby="plan-h">
+  <h2 id="plan-h">The plan</h2>
+  <dl class="facts wide">
+    {% if plan.parts and plan.parts > 1 %}
+    <dt>Parts</dt><dd>{{ plan.parts }} videos of {{ plan.target_duration_s | duration }} each, {{ plan.story_duration_s | duration }} in all</dd>
+    {% else %}
+    <dt>Running time</dt><dd>{{ plan.target_duration_s | duration }} target{% if plan.estimated_final_s %}, {{ plan.estimated_final_s | duration }} projected{% endif %}</dd>
+    {% endif %}
+    <dt>Chapters</dt><dd>{{ plan.story_chapter_count or plan.chapter_count }}{% if plan.parts and plan.parts > 1 %} ({{ plan.chapter_count }} a part){% endif %}</dd>
+    <dt>Words</dt><dd>{{ (plan.story_words or plan.total_words) | number }}{% if plan.words_per_minute %} at {{ plan.words_per_minute }} words a minute{% endif %}</dd>
+    {% if e.scope %}<dt>Prose bought now</dt><dd>{% if review.command == 'outline' %}none — an outline writes no prose{% else %}{{ e.scope.chapters_priced }} chapters{% if e.scope.remaining_only %} still to write{% endif %}{% if e.scope.through_part %}, through part {{ e.scope.through_part }}{% if plan.parts and e.scope.through_part < plan.parts %} — {% if e.scope.remaining_only %}the parts after it are left for a later run{% else %}the rest are planned now and written by a later run{% endif %}{% elif plan.parts and plan.parts > 1 %}, the last part{% endif %}{% endif %}{% endif %}</dd>{% endif %}
+  </dl>
+</section>
+
+<section class="panel" aria-labelledby="price-h">
+  <h2 id="price-h">The price</h2>
+  <p class="price">{% if lo.usd == hi.usd %}<strong>{{ hi.usd | usd }}</strong>{% else %}<strong>{{ lo.usd | usd }} – {{ hi.usd | usd }}</strong>{% endif %}
+    <span class="meta">· {% if lo.calls == hi.calls %}{{ hi.calls }}{% else %}{{ lo.calls }}–{{ hi.calls }}{% endif %} calls ·
+    about {% if lo.wall_clock == hi.wall_clock %}{{ hi.wall_clock }}{% else %}{{ lo.wall_clock }} – {{ hi.wall_clock }}{% endif %}</span></p>
+  {% set gates_again = pre.pending_gates %}
+  {% if e.scope and e.scope.remaining_only and e.scope.chapters_priced == 0 and not hi.calls and not gates_again %}
+  <p class="banner warn-box" role="note"><strong>Nothing is left to buy.</strong> The checkpoint already holds everything this run would write{% if e.scope.through_part %} through part {{ e.scope.through_part }}{% endif %}: confirming makes no paid call, and only writes the bundle again from it. If the story here is finished, there is nothing to resume.</p>
+  {% elif e.scope and e.scope.remaining_only and e.scope.chapters_priced == 0 and not hi.calls %}
+  <p class="banner warn-box" role="note"><strong>No chapter is left to write, but confirming may still spend.</strong> The checkpoint holds every chapter this run would write{% if e.scope.through_part %} through part {{ e.scope.through_part }}{% endif %}, and the gate rounds below run again.</p>
+  {% elif e.scope and e.scope.remaining_only %}
+  <p>The price of <strong>only what is left</strong>: what the checkpoint holds is not bought again.{% if pre.checkpoint and pre.checkpoint.spent_usd %} With the {{ pre.checkpoint.spent_usd | usd }} it has already spent, the story comes to up to {{ (pre.checkpoint.spent_usd + (hi.usd or 0)) | usd }}.{% endif %}</p>
+  {% endif %}
+  {% if gates_again %}
+  <p class="warn-text">{% if gates_again.parts | length > 1 %}Parts {{ gates_again.parts | join(', ') }} were{% else %}Part {{ gates_again.parts[0] }} was{% endif %} written in full, but {{ 'their' if gates_again.parts | length > 1 else 'its' }} gate rounds were cut short, so they run again: a round rewrites only a chapter a quality gate fails, up to {{ plural(gates_again.rewrites_left, 'rewrite') }} — up to {{ gates_again.up_to_usd | usd }}, which the price does not include and the ceiling bounds.</p>
+  {% endif %}
+  {% if pre.stale_reconciliation %}
+  <p>It checks {{ pre.stale_reconciliation | join(', ') }} against the arcs before {{ 'them' if pre.stale_reconciliation | length > 1 else 'it' }} again: a later rewrite changed the record {{ 'they were' if pre.stale_reconciliation | length > 1 else 'it was' }} checked on. That is in the price, under <code>reconcile</code>.</p>
+  {% endif %}
+  <p>The confirmation quotes the <strong>{{ quoted }}</strong> end, <strong>{{ review.usd | usd }}</strong>{% if lo.arcs != hi.arcs and lo.usd != hi.usd %} — the range is the arc count ({{ lo.arcs }} to {{ hi.arcs }}), which the outline chooses, and the high end is the one least likely to be exceeded{% endif %}.{% if review.command == 'generate' %} It is the figure the CLI's own prompt quotes.{% endif %}</p>
+  {% set partly = (hi.lines or []) | rejectattr('basis', 'undefined') | rejectattr('basis', 'equalto', 'measured') | list %}
+  {% if e.measured %}
+  <p class="ok">Measured on a real run with this backend, model and effort ({{ e.backend }} · {{ e.model or 'per-pass models' }} · effort {{ e.effort or 'default' }}){% if review.command == 'generate' %}, including the regenerations an ordinary run spends{% endif %}{% if partly %}, except the passes named below{% endif %}.</p>
+  {% else %}
+  <p class="warn">Not measured on this configuration ({{ e.backend }} · {{ e.model or 'per-pass models' }} · effort {{ e.effort or 'default' }}): extrapolated. Treat it as a rough guide — effort alone can move the time fourfold.</p>
+  {% endif %}
+  {% include "_unmeasured.html" %}
+  {% if hi.lines %}
+  <details class="inline-block"><summary>By pass (the {{ quoted }} end)</summary>
+    <table class="compact-table"><thead><tr><th scope="col">Pass</th><th scope="col" class="num">Calls</th><th scope="col" class="num">Cost</th><th scope="col">Basis</th></tr></thead>
+    <tbody>{% for line in hi.lines %}<tr><td><code>{{ line['pass'] }}</code></td><td class="num">{{ line.calls }}</td><td class="num">{{ line.usd | usd }}</td><td>{{ line.basis or 'measured' }}</td></tr>{% endfor %}</tbody></table>
+  </details>
+  {% endif %}
+</section>
+
+<section class="panel" aria-labelledby="checks-h">
+  <h2 id="checks-h">What the pre-flight checked</h2>
+  <p>Passed: {% for c in pre.checks or [] %}<span class="tag st-passed">{{ c }}</span> {% endfor %}</p>
+  {% if pre.not_checked %}
+  <p>Not checked by this pre-flight: {% for c in pre.not_checked %}<span class="tag">{{ c }}</span> {% endfor %}<br>
+    <span class="meta">A guard that did not run is neither a pass nor a failure: the run itself checks {{ 'it' if pre.not_checked | length == 1 else 'them' }}{% if 'protected names' in pre.not_checked %}, except the protected names under <code>--no-name-gate</code>, which are not checked at all{% endif %}.</span></p>
+  {% endif %}
+  {% if pre.ceiling and pre.ceiling.max_cost and review.ceiling is not none and (pre.ceiling.max_cost - review.ceiling) | abs < 0.005 %}
+  {% set counted = (pre.ceiling.spent_usd or 0) + (pre.ceiling.assumed_usd or 0) %}
+  {% if counted and counted >= pre.ceiling.max_cost %}
+  <p class="warn-text">The checkpoint has already spent {{ pre.ceiling.spent_usd | usd }}{% if pre.ceiling.assumed_usd %}, and about {{ pre.ceiling.assumed_usd | usd }} is assumed for its calls of unknown cost{% endif %}, which a ceiling of {{ pre.ceiling.max_cost | usd }} counts: the resume would stop before its first chapter.</p>
+  {% else %}
+  <p>The {{ pre.ceiling.compared_with }} estimate is <strong>{{ pre.ceiling.projection }}</strong> the ceiling of {{ pre.ceiling.max_cost | usd }}{% if pre.ceiling.projection == 'over' %}: the run is likely to stop at it before it finishes. What it has written by then is kept and can be resumed with a higher ceiling{% endif %}.</p>
+  {% endif %}
+  {% endif %}
+</section>
+
+<section class="panel" aria-labelledby="writes-h">
+  <h2 id="writes-h">What it will write</h2>
+  <ul class="plain">{% for w in writes %}<li><code>{{ w }}</code></li>{% endfor %}</ul>
+  {% if keeps %}<p>Kept exactly as they are — written and checked by an earlier run, so neither rewritten nor re-stamped, and any hand edits in them survive: {% for w in keeps %}<code>{{ w }}</code>{% if not loop.last %}, {% endif %}{% endfor %}.</p>{% endif %}
+  {% if replaces %}<p class="warn-text">Already there, and replaced by this run: {% for w in replaces %}<code>{{ w }}</code>{% if not loop.last %}, {% endif %}{% endfor %}.</p>{% endif %}
+  {% if removes %}<div class="banner warn-box" role="note"><p><strong>Deleted when the new story is written</strong> (<code>--force</code>): the previous story's files that this run does not write over, so that nothing of it is left for validate or production to read as this story's. Until then the previous story stays whole: a run that fails or stops first deletes none of them, and the resume that finishes it does.</p>
+    <ul class="plain">{% for w in removes %}<li><code>{{ w }}</code></li>{% endfor %}</ul></div>{% endif %}
+  {% if pre.checkpoint_replaced %}
+  {% set whose = folder.continuation if folder else none %}
+  <p class="banner warn-box" role="note">
+  {% if pre.checkpoint_replaced_chapters %}<strong>This folder holds a checkpoint with {{ plural(pre.checkpoint_replaced_chapters, 'paid chapter') }}.</strong> This run does not continue it: it starts over from the premise and writes its own checkpoint over that one at its first save, so those chapters can no longer be resumed.
+  {% elif whose == 'resume' %}<strong>This folder holds an unfinished run's checkpoint.</strong> This run does not continue it: it starts over from the premise and writes its own checkpoint over that one, so the chapters it held — already paid for — can no longer be resumed.
+  {% elif whose == 'prose' %}<strong>This folder holds an outline's checkpoint.</strong> This run does not continue it: it starts over from the premise, writes its own blueprint and arc outline over the ones reviewed here, and its checkpoint over the outline's.
+  {% elif whose == 'part' %}<strong>This folder holds the checkpoint of a story in parts with part {{ folder.next_part }} still to buy.</strong> This run does not continue it: it starts over from the premise and writes its own checkpoint over that one, so the parts still planned can no longer be bought from it.
+  {% else %}<strong>This folder holds a checkpoint</strong>{% if folder and folder.kind in ('bundle', 'multipart') %} — the one the story here was written from{% endif %}. This run starts over from the premise and writes its own checkpoint over it.
+  {% endif %}
+  {% if continue_url %}{% if whose == 'resume' %} To continue that run instead, <a href="{{ continue_url }}">review a resume</a>.{% elif whose == 'prose' %} To keep them and buy only the prose, <a href="{{ continue_url }}">buy the prose of that outline</a> instead.{% else %} To buy the next part instead, <a href="{{ continue_url }}">review buying part {{ folder.next_part }}</a>.{% endif %}{% endif %}</p>
+  {% endif %}
+  <h3>Repairs</h3>
+  {% if pre.repairs and pre.repairs.gate_failure in ('warn', 'fail') %}
+  {# `warn` and `fail` buy no repair (mnp-story's NO_REPAIR_POLICIES): the
+     pre-flight offers none, so the budget is not shown as rewrites. #}
+  <p>None: <code>--gate-failure {{ pre.repairs.gate_failure }}</code> buys no chapter rewrite{% if pre.repairs.gate_failure == 'fail' %}, and the first part that fails its gates stops the run there — its bundle is written and stamped fail, and the parts after it are not written. A resume under <code>--gate-failure regenerate</code> repairs it{% else %}: what the gates find is reported, and every part is written as drafted{% endif %}. The price still carries the {{ pre.repairs.priced_in }} an ordinary run spends, so the run should cost less than it.</p>
+  {% elif pre.repairs %}
+  <p>Up to {{ pre.repairs.max_regenerations }} chapter rewrites for the whole story; the price includes {{ pre.repairs.priced_in }}, what an ordinary run spends. Rewrites past those cost more, and the ceiling bounds them.</p>
+  {% else %}
+  <p>None: an outline writes no prose, so there is nothing to repair.</p>
+  {% endif %}
+</section>
+{% else %}
+<section class="panel"><p class="warn">mnp-story <code>{{ review.command }}</code> has no free pre-flight, so this run cannot be priced before it starts. The ceiling below is what bounds it.</p></section>
+{% endif %}
+
+<form class="panel confirm" method="post" action="/review/{{ review.token }}" aria-labelledby="confirm-h">
+  <h2 id="confirm-h">Confirm</h2>
+  <div class="field">
+    <label for="max-cost">Ceiling, in US dollars <code>--max-cost</code>{% if settings.require_max_cost %} <span class="req">required</span>{% endif %}</label>
+    <input id="max-cost" name="max_cost" type="number" step="0.01" min="0.01" value="{{ '%.2f' | format(review.ceiling) if review.ceiling is not none else '' }}"{% if settings.require_max_cost %} required{% endif %}>
+    <p class="help">{% if review.command == 'outline' %}Checked once, after the blueprint: past it, the run stops there and keeps the blueprint; under it, the arc outline is still written, and can take the spend past this figure.
+      {% elif review.command == 'audit' %}Checked between chapters: the chapter being audited can finish past this figure, and the run then stops and reports the chapters it did not read.
+      {% else %}Checked before and after every chapter, before each gate rewrite, and before every planning pass (the blueprint, the arc outline, each arc's chapter plans) — not call by call. The chapter in progress, one per parallel worker, can finish past this figure; the run then stops and keeps what it wrote.
+      {% endif %}
+      {% if review.policy.suggested_max_cost is not none %}Suggested: {{ review.policy.suggested_max_cost | usd }} — {% if review.policy.spent_usd or review.policy.assumed_usd %}the {{ review.policy.spent_usd | usd }} the checkpoint has spent{% if review.policy.assumed_usd %} and the {{ review.policy.assumed_usd | usd }} assumed for its calls of unknown cost{% endif %}, which the ceiling counts, plus the {{ quoted }} estimate of what is left and {{ (review.policy.max_cost_margin * 100) | round | int }}%{% else %}the {{ quoted }} estimate plus {{ (review.policy.max_cost_margin * 100) | round | int }}%{% endif %}. {% endif %}
+      {% if pre.checkpoint and pre.checkpoint.ceiling_inherited and pre.ceiling and pre.ceiling.max_cost %}The run before it was given a ceiling of {{ pre.ceiling.max_cost | usd }}, which a resume keeps when it names none; the figure here replaces it. {% endif %}
+      {% if settings.require_max_cost %}This server requires one on every run: with the tab closed, nobody is watching the spend. {% endif %}
+      Change it and the page is shown again with the new figure before anything starts.</p>
+  </div>
+  <label class="check confirm-line"><input type="checkbox" name="confirm" value="yes" required>
+    {% if review.ceiling is not none %}
+    {% if pre.checkpoint %}
+    Start this resume with a ceiling of <strong>{{ review.ceiling | usd }}</strong> for the whole story, {{ pre.checkpoint.spent_usd | usd }} of it already spent{% if pre.checkpoint.assumed_usd %} and about {{ pre.checkpoint.assumed_usd | usd }} more assumed for calls of unknown cost{% endif %}, checked between chapters, so the chapter in progress can finish past it{% if review.usd is not none %} — {% if e.scope and e.scope.remaining_only %}what is left estimated at up to {{ review.usd | usd }}{% else %}the whole story estimated at up to {{ review.usd | usd }}{% endif %}{% endif %}.
+    {% else %}
+    Start this run with a ceiling of <strong>{{ review.ceiling | usd }}</strong>, {% if review.command == 'outline' %}checked after the blueprint{% else %}checked between chapters, so the chapter in progress can finish past it{% endif %}{% if review.usd is not none %} — estimated at up to {{ review.usd | usd }}{% endif %}.
+    {% endif %}
+    {% elif review.usd is not none %}
+    Start this run, estimated at up to <strong>{{ review.usd | usd }}</strong>, with no ceiling.
+    {% else %}
+    Start this run, which cannot be priced, with no ceiling.
+    {% endif %}
+  </label>
+  <div class="actions">
+    <button type="submit" class="primary danger">Start the run</button>
+    {% if review.resumes_run_id %}
+    <a href="/runs/{{ review.resumes_run_id }}">Back to the run</a>
+    {% else %}
+    <a href="/new?review={{ review.token }}">Back to the form</a>
+    {% endif %}
+  </div>
+  <p class="help">This page can start one run. Reloading it, pressing Back, or clicking twice leads to the same run, never a second.</p>
+</form>
+{% endblock %}

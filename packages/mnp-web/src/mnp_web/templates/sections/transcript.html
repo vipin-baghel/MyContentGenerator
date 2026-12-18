@@ -1,0 +1,35 @@
+<h2 id="section-h">Transcript</h2>
+{% if body.problem %}<p class="problem">{{ body.problem }}</p>{% endif %}
+{% set t = body.transcript %}
+{% set regen_here = bundle and not active_job and regen_offered(story) %}
+{% if t %}
+{% if bundle and bundle.stale %}
+{# Why, as every screen says it (`library.stale_reason`): only an edited script can differ from this text. #}
+{% set why = stale_reason(bundle) %}
+{% if not why or why.kind == 'script' %}
+<p class="warn-box">{{ why.sentence if why else 'This bundle no longer matches its stamp' }}, and <code>transcript.txt</code> is rewritten only by <code>mnp-story validate</code> — so this text may not match the script until it is re-checked.</p>
+{% else %}
+<p class="warn-box">{{ why.sentence }}, so this bundle cannot be produced until it is validated{{ '' if why.kind == 'never' else ' again' }}.</p>
+{% endif %}
+{% endif %}
+{% if t.chapters %}
+<nav class="toc" aria-label="Chapters">
+  <ol>{% for b in t.chapters %}<li><a href="#{{ b.anchor }}">{{ b.text }}</a></li>{% endfor %}</ol>
+</nav>
+{% endif %}
+<article class="transcript">
+  {% if t.title %}<p class="t-title">{{ t.title }}</p>{% endif %}
+  {% for b in t.blocks %}
+  {% if b.kind == 'heading' %}
+  <h3 id="{{ b.anchor }}">{{ b.text }}</h3>
+  {% if regen_here and b.anchor in bundle.chapter_ids %}{% set blocked = regen_blocked(story, b.anchor) %}<p class="meta chapter-actions">{% if blocked %}Not regenerable as it stands: {{ blocked }}.{% else %}<a href="{{ regen_url(story.rel, b.anchor) }}">Regenerate this chapter…</a>{% endif %}</p>{% endif %}
+  {% elif b.kind == 'cliffhanger' %}
+  <p class="cliffhanger"><span class="label">Cliffhanger</span> {{ b.text }}</p>
+  {% else %}
+  <p>{{ b.text }}</p>
+  {% endif %}
+  {% endfor %}
+</article>
+{% elif not body.problem %}
+<p>This bundle has no transcript.</p>
+{% endif %}

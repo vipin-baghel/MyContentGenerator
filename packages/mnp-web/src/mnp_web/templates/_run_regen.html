@@ -1,0 +1,26 @@
+{# What a finished `regen-chapter` reported (`outcomes.RegenResult`), as its
+   run.finish says it: kept or discarded, the part's verdict, and what it
+   moved. Part of the Run screen's live panel. #}
+{% set part_no = regen.part if regen.parts and regen.parts > 1 else none %}
+<div class="outcome" role="status">
+  {% if regen.kept %}
+  <p><strong>Kept.</strong> <code>{{ regen.chapter_id }}</code> is the new chapter{% if part_no %}, in part {{ part_no }} of {{ regen.parts }}{% endif %}: its {{ 'part' if part_no else 'bundle' }} was re-gated, written again and re-stamped, and its verdict is now <span class="badge {{ regen.verdict | verdict_class }}">{{ regen.verdict | verdict_title }}</span>.{% if job.exit_code == 11 %} A structural gate fails with it: the bundle was written for inspection, and is not shippable until the script is fixed and validated.{% endif %}</p>
+  <ul>
+    {% if regen.scene_ids %}<li>{{ plural(regen.scene_ids | length, 'scene') }} ({{ regen.scene_ids[0] }}–{{ regen.scene_ids[-1] }}){% if regen.scenes_added %}; added {{ regen.scenes_added | join(', ') }}{% endif %}{% if regen.scenes_removed %}; given back {{ regen.scenes_removed | join(', ') }}{% endif %}{% if regen.words_was is not none and regen.words_now is not none %}; {{ regen.words_was | number }} → {{ regen.words_now | number }} words{% endif %}.</li>{% endif %}
+    {% for label, was, now in regen.closures %}<li>The promised answer “{{ label }}” is now cited by {{ now }} (it was {{ was }}).</li>{% endfor %}
+    {% for later in regen.later_changed %}<li class="warn-text">Part {{ later.part }}: {% if later.problem %}{{ later.problem }}{% else %}its verdict was {{ later.was | verdict_title }} and would now be {{ later.now | verdict_title }}{% if later.findings %} ({{ later.findings[0] }}){% endif %} — its record was written against the chapter this replaced. Validating the story re-checks it.{% endif %}</li>{% endfor %}
+    {% if regen.looks_redrawn %}<li class="warn-text">{{ plural(regen.looks_redrawn, 'scene') }} in the part's other chapters now {{ 'draw' if regen.looks_redrawn > 1 else 'draws' }} another look: the part's looks are chosen over all its chapters (PRD 8.3), and the new chapter moved the choice. Production redraws {{ 'them' if regen.looks_redrawn > 1 else 'it' }}.</li>{% endif %}
+    {% for cid, was, now in regen.looks_carried_changed %}<li>{{ cid }}: the part now carries {{ now | join(' ') }} (it carried {{ was | join(' ') }}).</li>{% endfor %}
+    {% if regen.rekeyed_images > regen.looks_redrawn %}<li>{{ plural(regen.rekeyed_images - regen.looks_redrawn, 'scene') }} in the part's other chapters now {{ 'name' if regen.rekeyed_images - regen.looks_redrawn > 1 else 'names' }} its cast's look: the part was written before looks existed. Nothing drawn changed, but production redraws {{ 'them' if regen.rekeyed_images - regen.looks_redrawn > 1 else 'it' }} once.</li>{% endif %}
+    {% for warning in regen.warnings[:8] %}<li class="warn-text">{{ warning }}</li>{% endfor %}
+    {% for skipped in regen.skipped_repairs %}<li class="warn-text">Repair skipped: {{ skipped }}</li>{% endfor %}
+    {% for line in regen.not_judged or [] %}<li class="meta">Not judged: {{ line }} — a gate that was not judged is not one that passed, though it never moved the verdict.</li>{% endfor %}
+  </ul>
+  {% if story and story.rel and story.readable %}<p><a class="button" href="{{ story_url(story.rel, part=part_no, section='transcript') }}#{{ regen.chapter_id }}">Read the new {{ regen.chapter_id }}</a></p>{% endif %}
+  {% else %}
+  <p><strong>Discarded.</strong> The new <code>{{ regen.chapter_id }}</code> {{ regen.reason or 'did not pass what a gate rewrite must' }}, so the chapter as it stood is kept and its bundle was not touched (exit 5). What it spent is spent.</p>
+  <p class="meta">A replacement is discarded exactly when a gate rewrite's would be: those later chapters were written against the chapter it would replace. Different notes can lead elsewhere; so can leaving it as it is.</p>
+  {% endif %}
+  {% if regen.story_spent_usd is not none %}<p class="meta">The whole story has now cost {{ regen.story_spent_usd | usd }}, this regeneration included{% if regen.story_assumed_usd %}, and about {{ regen.story_assumed_usd | usd }} more is assumed for its calls of unknown cost (a timeout reports none), which a ceiling counts too{% endif %}.</p>
+  {% elif regen.story_assumed_usd %}<p class="meta">About {{ regen.story_assumed_usd | usd }} is assumed for the story's calls of unknown cost, which a ceiling counts.</p>{% endif %}
+</div>

@@ -1,0 +1,105 @@
+{# One scene on the Edit screen. Rendered in the page, and alone as the card an
+   HTMX save or cut swaps in (`_edit_card_response.html`). Every form is also an
+   ordinary one: without JavaScript the <noscript> fingerprint is sent instead of
+   the page's shared one (#edit-fingerprint), and the answer is the whole page. #}
+{% set sid = scene.scene_id %}
+{% set save_url = edit_url(story.rel, part=part_no, action='scene/' ~ sid) %}
+{% set cut_url = edit_url(story.rel, part=part_no, action='scene/' ~ sid ~ '/delete') %}
+{% set cast_url = edit_url(story.rel, part=part_no, action='scene/' ~ sid ~ '/cast') %}
+{% set insert_url = edit_url(story.rel, part=part_no, action='scene/' ~ sid ~ '/insert') %}
+<article class="scene-card{% if scene.change %} edited{% endif %}{% if scene.problem %} refused{% endif %}{% if scene.cut %} cut{% endif %}" id="scene-{{ sid }}" aria-labelledby="scene-{{ sid }}-h">
+{% if scene.cut %}
+  <h3 id="scene-{{ sid }}-h"><code>{{ sid }}</code> <span class="tag v-warn">Cut</span></h3>
+  <p role="status">Scene {{ sid }} is cut from script.json. Its id is not reused: the gap stays where it was. Until the bundle is validated, <em>Discard unvalidated edits</em> above puts it back.</p>
+{% elif scene.bare %}
+  <h3 id="scene-{{ sid }}-h"><code>{{ sid }}</code></h3>
+  <div class="banner problem" role="alert">
+    <p>{{ scene.problem }}</p>
+    {% if scene.current is not none and not scene.current %}<p>Scene {{ sid }} is no longer in script.json.</p>{% endif %}
+    <p><a href="{{ edit_url(story.rel, part=part_no) }}">Reload the page</a> to see the file as it is now.</p>
+  </div>
+  {% for name, text in scene.typed.items() %}
+  <div class="field">
+    <label for="typed-{{ name }}-{{ sid }}">{{ 'Narration' if name == 'narration' else 'Image prompt' }} you typed, kept so it is not lost</label>
+    <textarea id="typed-{{ name }}-{{ sid }}" rows="3" readonly>{{ text }}</textarea>
+  </div>
+  {% endfor %}
+  {% for name, length in scene.too_long.items() %}
+  <p class="meta">The {{ 'narration' if name == 'narration' else 'image prompt' }} you sent was {{ plural(length, 'character') }}, far past what the contract allows, so it is not shown back.</p>
+  {% endfor %}
+{% else %}
+  <header class="scene-head">
+    <h3 id="scene-{{ sid }}-h"><code>{{ sid }}</code>{% if scene.emphasis %} <span class="tag">{{ scene.emphasis }}</span>{% endif %}</h3>
+    <p class="meta">{% if scene.cast %}In the scene: {{ scene.cast | join(', ') }}{% else %}Nobody from the cast is in the scene{% endif %}{% if scene.words %} · {{ plural(scene.words, 'word') }}{% endif %}</p>
+  </header>
+  {% if scene.change %}
+  {% set ch = scene.change %}
+  <p class="change">
+  {% if ch.added %}New since the last validation: its audio, image and clip are all to make.
+  {% elif ch.unsplit %}Edited since the last validation. This bundle's stamp predates per-scene audio and image hashes, so until it is validated its MP3 and its image both count as changed.
+  {% elif ch.audio and ch.image %}Narration and image edited since the last validation: its MP3 is re-recorded and its image redrawn.
+  {% elif ch.audio %}Narration edited since the last validation: its MP3 is re-recorded; its image is kept.
+  {% else %}Image prompt or cast edited since the last validation: its image is redrawn; its MP3 is kept.{% endif %}
+  </p>
+  {% endif %}
+  {% if scene.notice %}<p class="notice" role="status">{{ scene.notice }}</p>{% endif %}
+  {% for note in scene.look_notes %}<p class="warn-text">At the last validation: {{ note }}</p>{% endfor %}
+  {% if scene.problem %}
+  <div class="banner problem" role="alert">
+    <p>{{ scene.problem }}</p>
+    {% if scene.current is not none %}
+      {% if scene.current %}
+      <p><span class="label">Narration now</span> {{ scene.current.narration }}</p>
+      <p><span class="label">Image prompt now</span> {{ scene.current.image_prompt }}</p>
+      {% else %}
+      <p>Scene {{ sid }} is no longer in script.json.</p>
+      {% endif %}
+      <p>What you typed is kept below. <a href="{{ edit_url(story.rel, part=part_no) }}#scene-{{ sid }}">Reload the page</a> to edit against the current file.</p>
+    {% endif %}
+    {% for name, length in scene.too_long.items() %}
+    <p>The {{ 'narration' if name == 'narration' else 'image prompt' }} you sent was {{ plural(length, 'character') }}, far past what the contract allows, so it is not shown back.</p>
+    {% endfor %}
+  </div>
+  {% endif %}
+  {% set editable = not (scene.locked['narration'] and scene.locked['image_prompt']) %}
+  <form class="scene-form" method="post" action="{{ save_url }}" hx-post="{{ save_url }}" hx-target="#scene-{{ sid }}" hx-swap="outerHTML" hx-include="#edit-fingerprint">
+    <noscript><input type="hidden" name="fingerprint" value="{{ fingerprint }}"></noscript>
+    {% for name in ('narration', 'image_prompt') %}
+    {% set b = bounds[name] %}
+    {% set label = 'Narration' if name == 'narration' else 'Image prompt' %}
+    {% if name == 'image_prompt' %}<details class="prompt"{% if scene.problem or (scene.change and scene.change.image and not scene.change.unsplit) or 'image_prompt' in scene.typed %} open{% endif %}><summary>Image prompt</summary>{% endif %}
+    <div class="field">
+      <label for="{{ name }}-{{ sid }}"{% if name == 'image_prompt' %} class="visually-hidden"{% endif %}>{{ label }} of scene {{ sid }}</label>
+      {% if scene.locked[name] %}
+      <p class="warn-box">The {{ label | lower }} holds what looks like a secret, so it is shown redacted and is not editable here. Edit script.json by hand, then validate.</p>
+      <p class="locked-text">{{ scene[name] }}</p>
+      {% else %}
+      {# Only the narration is `required`: the prompt sits in a <details> that may be
+         closed, and a browser cannot point at a field it cannot show. The server
+         refuses an empty one either way. #}
+      <input type="hidden" name="sent" value="{{ name }}">
+      <textarea id="{{ name }}-{{ sid }}" name="{{ name }}" rows="{{ 4 if name == 'narration' else 3 }}"{% if name == 'narration' %} required{% endif %}{% if b.high %} maxlength="{{ b.high }}"{% endif %}>{{ scene.value(name) }}</textarea>
+      <p class="help">{% if b.low and b.high %}{{ b.low }} to {{ b.high }} characters{% elif b.high %}At most {{ b.high }} characters{% endif %}, as the contract allows.{% if name == 'image_prompt' %} Its image is drawn from this; the narration is not.{% endif %}</p>
+      {% endif %}
+    </div>
+    {% if name == 'image_prompt' %}</details>{% endif %}
+    {% endfor %}
+    {% if editable %}<div class="actions"><button type="submit">Save scene {{ sid }}</button></div>{% endif %}
+  </form>
+  <p class="scene-more"><a href="{{ cast_url }}">Change who is in it…</a>{% if scene.can_insert %} · <a href="{{ insert_url }}">Add a scene after {{ sid }}…</a>{% endif %}</p>
+  {% if scene.can_cut %}
+  <details class="stop cut">
+    <summary class="button danger">Cut this scene…</summary>
+    {% if scene.answers %}<p class="warn-box">Scene {{ sid }} is the answer the continuity record gives to {{ scene.answers | join('; ') }}. Cut, {{ 'that answer is' if scene.answers | length == 1 else 'those answers are' }} left citing a scene that is gone, and validation fails on thread closure until one is answered again by hand.</p>{% endif %}
+    <p>Cutting removes scene {{ sid }} from script.json. Its id is never reused — the gap stays — and its audio, image and clip, if any were made, are orphaned once the cut is validated. If a promised answer cites this scene, validation fails on thread closure: a scene added in its place does not take the answer over — the continuity record still cites this id, and this screen does not change the record — so the way back is Discard before validating, or Restore after.{% if later_parts %} Part{{ 's' if later_parts | length > 1 }} {{ later_parts | join(', ') }} of this story may cite it too, and would then fail although nothing in {{ 'them' if later_parts | length > 1 else 'it' }} changed: validating this part checks {{ 'them' if later_parts | length > 1 else 'it' }} as well, without re-stamping.{% endif %}</p>
+    <form method="post" action="{{ cut_url }}" hx-post="{{ cut_url }}" hx-target="#scene-{{ sid }}" hx-swap="outerHTML" hx-include="#edit-fingerprint">
+      <noscript><input type="hidden" name="fingerprint" value="{{ fingerprint }}"></noscript>
+      <input type="hidden" name="confirm" value="yes">
+      <button type="submit" class="danger">Yes, cut scene {{ sid }}</button>
+    </form>
+  </details>
+  {% else %}
+  <p class="meta">Not cuttable: its chapter already has the fewest scenes the contract allows ({{ fewest_per_chapter }}), or the script the fewest in all ({{ fewest_scenes }}).</p>
+  {% endif %}
+{% endif %}
+</article>

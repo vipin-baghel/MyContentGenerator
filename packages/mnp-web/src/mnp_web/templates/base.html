@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>{% block title %}mnp-web{% endblock %} · {% if library_url == "/manhua/" %}Manhua | MyContentGenerator{% else %}MyManhuaGenerator{% endif %}</title>
+  <link rel="stylesheet" href="{{ url_for('static', path='app.css') }}">
+  <script src="{{ url_for('static', path='htmx.min.js') }}" defer></script>
+  <script src="{{ url_for('static', path='sse.js') }}" defer></script>
+  {% block head %}{% endblock %}
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="topbar">
+    <a class="brand" href="/"><span class="brand-mark" aria-hidden="true">M</span>{% if library_url == "/manhua/" %}MyContentGenerator{% else %}MyManhuaGenerator{% endif %}</a>
+    <nav aria-label="Screens">
+      {% if library_url == "/manhua/" %}<a href="/instagram/">Instagram</a>{% endif %}
+      {% set here = nav_here | default('') %}
+      <a href="{{ library_url | default('/') }}"{% if here == 'library' %} aria-current="page"{% endif %}>Library</a>
+      {% if here == 'story' %}<span class="nav-current" aria-current="page">Story</span>{% endif %}
+      {% if here == 'edit' %}<span class="nav-current" aria-current="page">Edit</span>{% endif %}
+      <a href="/archive"{% if here == 'archive' %} aria-current="page"{% endif %}>Archive</a>
+      <a href="/new"{% if here == 'new' %} aria-current="page"{% endif %}>New story</a>
+      <a href="/runs"{% if here == 'runs' %} aria-current="page"{% endif %}>Runs</a>
+      <a href="/presets"{% if here == 'presets' %} aria-current="page"{% endif %}>Presets</a>
+      <a href="/produce"{% if here == 'produce' %} aria-current="page"{% endif %}>Produce</a>
+      <a href="/settings"{% if here == 'settings' %} aria-current="page"{% endif %}>Settings</a>
+    </nav>
+  </header>
+  <main id="main">
+    {% block content %}{% endblock %}
+  </main>
+  <footer class="footer">
+    <p>Nothing here spends money without a review that states the price and an explicit confirmation. The Library, Story and Produce screens only read; nothing on them writes to a bundle. Archive moves a whole story folder out of the Library and Restore puts it back; Delete removes one only after you type its name. The Edit screen writes only script.json, one scene at a time, and re-stamps a bundle only when you ask it to validate.</p>
+  </footer>
+  {% block scripts %}{% endblock %}
+</body>
+</html>

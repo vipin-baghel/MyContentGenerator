@@ -1,5 +1,9 @@
 # Project documentation
 
+The unified launcher serves Instagram and Manhua from this repository. Keep
+private settings, protected names, generated stories and media out of Git.
+Run each workflow regression suite separately as described in README.md.
+
 Review README.md, USAGE.md and prd.md whenever changing installation, dependencies,
 CLI commands, UI workflows, providers, models, configuration or outputs.
 Update affected sections in the same change. Keep README.md focused on

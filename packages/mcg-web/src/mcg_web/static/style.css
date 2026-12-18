@@ -118,3 +118,22 @@ tr.role-quote td { background: #1a1d24; }
 .log { background: #0b0d10; border: 1px solid var(--line); border-radius: 8px; padding: 12px; min-height: 120px; max-height: 60vh; overflow: auto; white-space: pre-wrap; }
 .log.small { min-height: 0; max-height: 140px; margin: 8px 0 0; }
 .running-banner { background: #2a2414; border: 1px solid #5a4a1e; border-radius: var(--radius); padding: 10px 14px; margin: 14px 0; }
+
+/* Local model files */
+.model-summary { color: var(--muted); font-variant-numeric: tabular-nums; }
+.model-summary strong { color: var(--ok); }
+.model-list { border: 1px solid var(--line); border-radius: var(--radius); margin-bottom: 24px; }
+.model-file { display: grid; grid-template-columns: minmax(0, 1fr) minmax(180px, 26%); gap: 16px; align-items: center; padding: 16px; }
+.model-file + .model-file { border-top: 1px solid var(--line); }
+.model-file strong { margin-right: 8px; }
+.model-path { margin-top: 4px; overflow-wrap: anywhere; }
+.model-action { text-align: right; overflow-wrap: anywhere; }
+.model-action .bad { display: block; margin-bottom: 8px; }
+.model-transfer { font-variant-numeric: tabular-nums; font-size: 14px; color: var(--accent); }
+.model-action progress { display: block; width: 100%; height: 10px; margin-top: 8px; accent-color: var(--accent); }
+.model-action [hidden] { display: none; }
+#local-models :disabled { opacity: .55; cursor: wait; }
+@media (max-width: 680px) {
+  .model-file { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+  .model-action { text-align: left; }
+}

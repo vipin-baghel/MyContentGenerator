@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{# The review of an audit, from `audit --dry-run --json`: the chapters it
+   reads and skips, the gates as they stand (reported, not stamped), the
+   price, the ceiling, and the one confirmation that starts it. #}
+{% block title %}Review before spending: re-run the audit{% endblock %}
+{% block content %}
+<nav class="crumbs" aria-label="Breadcrumb"><a href="{{ library_url | default('/') }}">Library</a> <span aria-hidden="true">›</span> {% if bundle_rel %}<a href="{{ back[0] }}"><code>{{ bundle_rel }}</code></a> <span aria-hidden="true">›</span> {% endif %}Review</nav>
+<h1>Review before spending: re-run the consistency audit</h1>
+<p class="lede">This is what <code>mnp-story audit</code> will do, from its own free pre-flight (<code>audit --dry-run --json</code>). Nothing has been spent. It starts only when you confirm below.</p>
+
+{% if review.notice %}<p class="banner warn-box" role="status">{{ review.notice }}</p>{% endif %}
+{% if problems %}
+<div class="banner problem" role="alert"><ul>{% for p in problems %}<li>{{ p }}</li>{% endfor %}</ul></div>
+{% endif %}
+
+<section class="panel" aria-labelledby="what-h">
+  <h2 id="what-h">What will run</h2>
+  <dl class="facts wide">
+    <dt>Command</dt><dd><code>mnp-story audit</code> — reads prose against the continuity record, and never regenerates</dd>
+    {% include "_backend_fact.html" %}
+    {% if bundle_rel %}<dt>Bundle</dt><dd><code>{{ bundle_rel }}</code>{% if pre.title %} — {{ pre.title }}{% endif %}</dd>{% endif %}
+    <dt>Reads</dt><dd>{% if pre.chapters %}{{ plural(pre.chapters | length, 'chapter') }}: {% for c in pre.chapters %}<code>{{ c }}</code>{% if not loop.last %}, {% endif %}{% endfor %}{% else %}no chapter: nothing is bought{% endif %}</dd>
+    {% if pre.skipped %}<dt>Skips</dt><dd>{% for c in pre.skipped %}<code>{{ c }}</code>{% if not loop.last %}, {% endif %}{% endfor %} — nothing to audit {{ 'it' if pre.skipped | length == 1 else 'them' }} against yet (no record, no world rules)</dd>{% endif %}
+    <dt>Writes</dt><dd>Nothing. The bundle is left exactly as it is, and <code>validate</code> is still what re-stamps it. What it finds is on its run's page, and on the story's Continuity tab.</dd>
+    {% if sent %}<dt>Options</dt><dd><ul class="plain flags">{% for a in sent %}<li><code>{{ a }}</code></li>{% endfor %}</ul>
+      <span class="meta">Plus, set by this server: <code>--log-json</code>, <code>--json</code> (its report, kept in the run's folder){% if gives_yes %}, and <code>--yes</code> once you confirm{% endif %}.</span></dd>{% endif %}
+  </dl>
+</section>
+
+{% if gates %}
+<section class="panel" aria-labelledby="gates-h">
+  <h2 id="gates-h">The gates as the bundle stands</h2>
+  <p>Re-run for free by the pre-flight, as the audit re-runs them — reported, not stamped: <span class="badge {{ gates.verdict | verdict_class }}">{{ gates.verdict | verdict_title }}</span></p>
+  {% if failing %}<ul>{% for g in failing %}<li><code>{{ g.name }}</code> ({{ g.severity }}){% if g.findings %}: {{ g.findings[0] }}{% endif %}</li>{% endfor %}</ul>{% endif %}
+  {% for reason in gates.not_checked or [] %}<p class="meta">Not checked: {{ reason }}</p>{% endfor %}
+</section>
+{% endif %}
+
+{% include "_rework_price.html" %}
+
+{% with ceiling_help="Checked between chapters: the chapter being read can finish past it, and the run then stops and reports the chapters it did not read.", confirm_line="Audit " ~ (pre.chapters | length) ~ " chapter" ~ ("" if (pre.chapters | length) == 1 else "s") ~ ".", start_label="Start the audit" %}
+{% include "_rework_confirm.html" %}
+{% endwith %}
+{% endblock %}

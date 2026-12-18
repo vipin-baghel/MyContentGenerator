@@ -1,0 +1,87 @@
+<h2 id="section-h">Continuity</h2>
+{% if body.problem %}<p class="problem">{{ body.problem }}</p>{% endif %}
+{% set audit = body.latest_audit %}
+<section class="panel compact reaudit" aria-labelledby="reaudit-h">
+  <h3 id="reaudit-h">The consistency audit, re-run</h3>
+  {% if audit %}
+  <p class="meta">The latest audit of this {{ 'part' if part_no else 'bundle' }} run from this server: run <a href="/runs/{{ audit.job.run_id }}"><code>{{ audit.job.run_id }}</code></a>, ended {{ audit.job.ended_at | stamp }}, reading the chapters as they were then. An audit writes nothing to the bundle, so its report is kept with the run; one run in a shell is not shown here.</p>
+  {% include "_audit_result.html" %}
+  {% else %}
+  <p class="meta">No audit of this {{ 'part' if part_no else 'bundle' }} has been run from this server. An audit writes nothing to the bundle, so one run in a shell leaves nothing here to show.</p>
+  {% endif %}
+  {% if not active_job and audit_offered(story) %}<p><a href="{{ audit_url(story.rel, part=part_no) }}">Re-run the consistency audit…</a> <span class="meta">— every chapter, or the ones you edited; paid, and reviewed with its price first.</span></p>{% endif %}
+</section>
+{% set n = body.notes %}
+<p class="meta">What the run noted as it wrote each chapter: the consistency audit's continuity warnings, which never trigger a rewrite and are often the most useful thing to read, and the corrections made to the continuity record. Recorded when the story was generated: <code>mnp-story validate</code> does not re-run the audit; <code>mnp-story audit</code> does, and costs money.</p>
+{% if body.has_report and body.audited is not none and body.audited and body.not_audited %}
+<p class="meta">Not audited: {{ body.not_audited | join(', ') }}. The consistency audit did not read {{ 'it' if body.not_audited | length == 1 else 'them' }}, so no audit note can appear for {{ 'it' if body.not_audited | length == 1 else 'them' }}.</p>
+{% endif %}
+{% set minor = body.minor %}
+{% if body.has_report and minor is not none %}
+{# `minor_contradictions`, as the run reported them; a report from before the
+   list has no section at all, never "none". #}
+<section class="panel compact minor-findings" aria-labelledby="minor-h">
+  <h3 id="minor-h">Minor contradictions</h3>
+  <p class="meta">What the consistency audit rated minor on the prose as it shipped: reported, never rewritten, and no part of the verdict. Each is worth a look against the transcript; fix one by hand on the Edit screen if it matters.</p>
+  {% if minor.here %}
+  {% for c in minor.here %}
+  {% set c_here = true %}
+  {% include "sections/_contradiction.html" %}
+  {% endfor %}
+  {% elif body.audited is none %}
+  <p>None recorded{% if minor.elsewhere %} on this {{ 'part' if part_no else 'bundle' }}'s chapters{% endif %}. <span class="meta">This report predates the record of which chapters the consistency audit read, so this may also mean it did not run (<code>generate --no-audit</code>).</span></p>
+  {% elif not body.audited %}
+  <p>None looked for: the consistency audit did not run on these chapters (<code>generate --no-audit</code>).</p>
+  {% elif body.not_audited %}
+  <p>None in the chapters the consistency audit read; {{ body.not_audited | join(', ') }} {{ 'was' if body.not_audited | length == 1 else 'were' }} not audited.</p>
+  {% else %}
+  <p>None{% if minor.elsewhere %} on this {{ 'part' if part_no else 'bundle' }}'s chapters{% endif %}.</p>
+  {% endif %}
+  {% if minor.elsewhere %}
+  <details class="elsewhere">
+    <summary>On chapters in other parts ({{ minor.elsewhere | length }})</summary>
+    {% for c in minor.elsewhere %}
+    {% set c_here = false %}
+    {% set c_part = body.chapter_parts.get(c.chapter) if body.chapter_parts else none %}
+    {% include "sections/_contradiction.html" %}
+    {% endfor %}
+  </details>
+  {% endif %}
+</section>
+{% endif %}
+{% if not body.has_report %}
+<p>This bundle has no quality_report.json, where these notes are kept.</p>
+{% elif not n.here and not n.general and not n.elsewhere %}
+{% if body.audited is none %}
+<p>No notes recorded. <span class="meta">This report predates the record of which chapters the consistency audit read, so this may also mean it did not run (<code>generate --no-audit</code>).</span></p>
+{% elif not body.audited %}
+<p>No notes, and none were looked for: the consistency audit did not run on these chapters (<code>generate --no-audit</code>). Only the continuity record could have raised one, and it raised nothing.</p>
+{% else %}
+<p>No notes{% if minor and minor.here %} beyond the minor contradictions above{% endif %}: the audit and the record raised nothing{% if minor and minor.here %} else{% endif %}.</p>
+{% endif %}
+{% else %}
+{% if not n.here and n.elsewhere %}<p>No notes on this part's chapters.</p>{% endif %}
+{% for chapter, notes in n.here %}
+<section class="notes" aria-labelledby="notes-{{ chapter }}">
+  <h3 id="notes-{{ chapter }}"><a href="{{ story_url(story.rel, part=part_no, section='transcript') }}#{{ chapter }}">{{ chapter }}</a>{% if bundle and bundle.chapters %}{% for cid, title in bundle.chapters %}{% if cid == chapter %} — {{ title }}{% endif %}{% endfor %}{% endif %}</h3>
+  <ul class="findings">
+    {% for note in notes %}<li><span class="tag note-{{ note.kind }}">{{ reports.NOTE_KINDS.get(note.kind, note.kind) }}</span> {{ note.text }}</li>{% endfor %}
+  </ul>
+</section>
+{% endfor %}
+{% if n.general %}
+<section class="notes" aria-labelledby="notes-general">
+  <h3 id="notes-general">The whole story</h3>
+  <ul class="findings">{% for note in n.general %}<li>{{ note.text }}</li>{% endfor %}</ul>
+</section>
+{% endif %}
+{% if n.elsewhere %}
+<details class="elsewhere">
+  <summary>Notes on chapters in other parts ({{ n.elsewhere_count }})</summary>
+  {% for chapter, notes in n.elsewhere %}
+  <h4>{{ chapter }}</h4>
+  <ul class="findings">{% for note in notes %}<li><span class="tag note-{{ note.kind }}">{{ reports.NOTE_KINDS.get(note.kind, note.kind) }}</span> {{ note.text }}</li>{% endfor %}</ul>
+  {% endfor %}
+</details>
+{% endif %}
+{% endif %}

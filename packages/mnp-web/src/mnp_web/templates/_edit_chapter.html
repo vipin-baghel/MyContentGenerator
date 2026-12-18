@@ -1,0 +1,61 @@
+{# One chapter's heading on the Edit screen: its title and cliffhanger, and the
+   form that changes them. Rendered in the page, and alone as what an HTMX save
+   swaps in (`_edit_chapter_response.html`). Like a scene's card, the form is an
+   ordinary one too: without JavaScript the <noscript> fingerprint is sent, and
+   the answer is the whole page. #}
+{% set cid = ch.chapter_id %}
+{% set chapter_url = edit_url(story.rel, part=part_no, action='chapter/' ~ cid) %}
+{% set tb = chapter_bounds['title'] %}
+{% set cb = chapter_bounds['cliffhanger'] %}
+<div class="chapter-head{% if ch.problem %} refused{% endif %}" id="head-{{ cid }}">
+  <h2 id="{{ cid }}-h"><code>{{ cid }}</code> {{ ch.title }}</h2>
+  {% if ch.cliffhanger %}<p class="cliff"><span class="label">Cliffhanger</span> {{ ch.cliffhanger }}</p>
+  {% elif ch.title and ch.owes_cliffhanger %}<p class="cliff warn-text"><span class="label">Cliffhanger</span> none — validate reports this chapter under Chapter endings.</p>{% endif %}
+  {% if regen_offered(story) %}{% set blocked = regen_blocked(story, cid) %}<p class="meta chapter-actions">{% if blocked %}Not regenerable as it stands: {{ blocked }}.{% else %}<a href="{{ regen_url(story.rel, cid) }}">Regenerate this chapter…</a> — mnp-story writes it again from its plan, with your notes; paid, and reviewed with its price first. Hand edits to this chapter — validated or not, since the part is compared with the copy mnp-story keeps in its checkpoint — are replaced if the new one is kept; hand edits to its other chapters, or outside its chapters, refuse it.{% endif %}</p>{% endif %}
+  {% if ch.notice %}<p class="notice" role="status">{{ ch.notice }}</p>{% endif %}
+  {% if ch.problem %}
+  <div class="banner problem" role="alert">
+    <p>{{ ch.problem }}</p>
+    {% if ch.current is not none %}
+    <p><span class="label">Title now</span> {{ ch.current.title }}</p>
+    <p><span class="label">Cliffhanger now</span> {{ ch.current.cliffhanger or '(none)' }}</p>
+    <p>What you typed is kept below. <a href="{{ edit_url(story.rel, part=part_no) }}#{{ cid }}">Reload the page</a> to edit against the current file.</p>
+    {% endif %}
+    {% for name, length in ch.too_long.items() %}
+    <p>The {{ name }} you sent was {{ plural(length, 'character') }}, far past what the contract allows, so it is not shown back.</p>
+    {% endfor %}
+  </div>
+  {% endif %}
+  {% if ch.current is not none %}
+  {% for name, text in ch.typed.items() if name != 'blank' %}
+  <div class="field">
+    <label for="typed-{{ name }}-{{ cid }}">{{ 'Title' if name == 'title' else 'Cliffhanger' }} you typed, kept so it is not lost</label>
+    <textarea id="typed-{{ name }}-{{ cid }}" rows="2" readonly>{{ text }}</textarea>
+  </div>
+  {% endfor %}
+  {% elif ch.editable %}
+  <details class="chapter-meta"{% if ch.problem %} open{% endif %}>
+    <summary>Edit the title and cliffhanger…</summary>
+    <form class="chapter-form" method="post" action="{{ chapter_url }}" hx-post="{{ chapter_url }}" hx-target="#head-{{ cid }}" hx-swap="outerHTML" hx-include="#edit-fingerprint">
+      <noscript><input type="hidden" name="fingerprint" value="{{ fingerprint }}"></noscript>
+      <input type="hidden" name="chapter_form" value="1">
+      <div class="field">
+        <label for="title-{{ cid }}">Title of {{ cid }}</label>
+        <input id="title-{{ cid }}" name="title" value="{{ ch.value('title') }}" required{% if tb.high %} maxlength="{{ tb.high }}"{% endif %}>
+        <p class="help">{% if tb.low and tb.high %}{{ tb.low }} to {{ tb.high }} characters{% elif tb.high %}At most {{ tb.high }} characters{% endif %}, as the contract allows. It goes on the chapter's title card.</p>
+      </div>
+      <div class="field">
+        <label for="cliffhanger-{{ cid }}">Cliffhanger of {{ cid }}</label>
+        <textarea id="cliffhanger-{{ cid }}" name="cliffhanger" rows="2"{% if cb.high %} maxlength="{{ cb.high }}"{% endif %}>{{ ch.value('cliffhanger') }}</textarea>
+        <p class="help">{% if cb.high %}At most {{ cb.high }} characters, as the contract allows. {% endif %}{{ ch.blank_note }}</p>
+      </div>
+      {% if ch.owes_cliffhanger %}
+      <label class="confirm-line"><input type="checkbox" name="blank" value="yes"{% if ch.typed.get('blank') %} checked{% endif %}> Leave it without a cliffhanger, if the box above is empty — validate will report it</label>
+      {% endif %}
+      <div class="actions"><button type="submit">Save {{ cid }}'s title and cliffhanger</button></div>
+    </form>
+  </details>
+  {% elif ch.title %}
+  <p class="meta">The title or cliffhanger holds what looks like a secret, so it is shown redacted and is not editable here. Edit script.json by hand, then validate.</p>
+  {% endif %}
+</div>

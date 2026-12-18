@@ -1,0 +1,56 @@
+{# Which account pays: one backend a run, chosen on the form, always sent.
+   Each option says what it bills and whether mnp-story can use it now, in
+   mnp-story's own words (`providers --json`). Shared by the New story form
+   and the regenerate and re-audit forms.
+
+   Expects `backend_field` (a forms.Field), `backend_chosen` (the value
+   checked), `backends` (name -> programs.ProviderStatus), and optionally:
+   `backend_source`, why that one is checked when it was not the operator's
+   choice; `backend_auto`, set (true or false) on a form whose pre-selection
+   follows its preset until another is chosen — a hidden `provider_auto`
+   records the value it pre-selected, so the server can tell a choice from
+   an untouched default; `backend_presets`, the command reads a preset;
+   `backend_oob`, an out-of-band swap from the live estimate. #}
+{% set bf = backend_field %}
+<fieldset class="backend" id="backend" aria-describedby="backend-help"{% if backend_oob %} hx-swap-oob="true"{% endif %}>
+  <legend>{{ bf.title }} <code>{{ bf.flag }}</code></legend>
+  <p class="help" id="backend-help">A run uses exactly one writer. Choose the account it bills. The one chosen is always passed as <code>{{ bf.flag }}</code>{% if backend_presets %}, over a preset's <code>{{ bf.config_key or 'llm.provider' }}</code>{% endif %}.</p>
+  {% if backend_source %}<p class="help backend-source">{{ backend_source }}</p>{% endif %}
+  {% if backend_auto is defined and backend_auto is not none %}<input type="hidden" name="{{ bf.name }}_auto" value="{{ backend_chosen if backend_auto else '' }}">{% endif %}
+  {# The default backend and every other login-billed one (`billing`, from
+     `providers --json`: a CLI billed to the plan it is signed in with) are
+     shown; a per-token one waits under "Other backend…", opened when it is
+     the one checked (a preset's or a continued run's choice is never
+     hidden). A collapsed radio is still a radio of this form: whichever is
+     checked is sent. #}
+  {% macro option(value, bf, backends, backend_chosen) %}
+  {% set b = backends.get(value) %}
+  <div class="backend-option">
+    <label class="radio"><input type="radio" id="provider-{{ value }}" name="{{ bf.name }}" value="{{ value }}"{% if value == backend_chosen %} checked{% endif %}>
+      <strong>{{ b.label if b and b.label else value }}</strong> <code>{{ value }}</code>{% if value == bf.placeholder %} <span class="meta">(the default)</span>{% endif %}</label>
+    <p class="help">{% if b and b.bills %}Bills {{ b.bills }}. {% endif %}{% if b and b.credentials %}{{ b.credentials }} {% endif %}{% if b and b.state == 'ok' %}<span class="ok">Ready</span>: {{ b.detail }}.{% elif b and b.state == 'missing' %}<span class="warn">mnp-story cannot use it now</span>: {{ b.detail }}. The review's pre-flight refuses a run on it until that is fixed, before anything is spent.{% elif b %}<span class="muted">Not known</span>: {{ b.detail }}.{% endif %}</p>
+  </div>
+  {% endmacro %}
+  {% set group = namespace(front=[], others=[]) %}
+  {% for value, label in bf.choices %}
+    {% set b = backends.get(value) %}
+    {% if value == bf.placeholder or (b and b.billing == 'login') %}{% set group.front = group.front + [(value, label)] %}{% else %}{% set group.others = group.others + [(value, label)] %}{% endif %}
+  {% endfor %}
+  {% set others = group.others %}
+  {% for value, label in group.front %}{{ option(value, bf, backends, backend_chosen) }}{% endfor %}
+  {% if others or bf.disabled %}
+  {% set other_chosen = backend_chosen in (others | map(attribute=0) | list) %}
+  <details class="other-backends"{% if other_chosen %} open{% endif %}>
+    <summary>Other backend… <span class="tag v-warn">bills per token</span></summary>
+    <p class="help warn-text">These bill per token to API credentials, not a login you are signed in with: an Anthropic API run is charged to your API credentials, separately from any Codex, Claude or Antigravity plan. Choose one only on purpose.</p>
+    {% for value, label in others %}{{ option(value, bf, backends, backend_chosen) }}{% endfor %}
+    {% for value, reason in bf.disabled %}
+    <div class="backend-option">
+      <label class="radio"><input type="radio" id="provider-{{ value }}" name="{{ bf.name }}" value="{{ value }}" disabled> <code>{{ value }}</code> (disabled)</label>
+      <p class="help muted"><code>{{ value }}</code> is not offered: {{ reason }}</p>
+    </div>
+    {% endfor %}
+  </details>
+  {% endif %}
+  {% if bf.help %}<p class="help">{{ bf.help }}</p>{% endif %}
+</fieldset>

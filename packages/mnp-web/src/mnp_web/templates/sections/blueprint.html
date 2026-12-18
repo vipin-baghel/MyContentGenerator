@@ -1,0 +1,40 @@
+<h2 id="section-h">Blueprint</h2>
+{% for p in body.problems %}<p class="problem">{{ p }}</p>{% endfor %}
+{% set b = body.bible %}
+{% if b %}
+{% if story.kind == 'multipart' %}<p class="meta">The whole story's blueprint: every part shares it.</p>{% endif %}
+<dl class="facts wide">
+  <dt>Title</dt><dd>{{ b.title }}</dd>
+  {% if b.logline %}<dt>Logline</dt><dd>{{ b.logline }}</dd>{% endif %}
+  {% if b.hook %}<dt>Hook</dt><dd>{{ b.hook }}</dd>{% endif %}
+  {% if b.central_conflict %}<dt>Central conflict</dt><dd>{{ b.central_conflict }}</dd>{% endif %}
+  {% if b.narration_voice %}<dt>Narration voice</dt><dd>{{ b.narration_voice }}</dd>{% endif %}
+</dl>
+
+{% set w = b.world %}
+{% if w %}
+<h3>World</h3>
+{% if w.setting %}<p>{{ w.setting }}</p>{% endif %}
+{% if w.rules %}
+<h4>Rules</h4>
+<p class="meta">Hard rules. The consistency audit checks every chapter against these, and they outrank the continuity record.</p>
+<ol class="rules">{% for rule in w.rules %}<li>{{ rule }}</li>{% endfor %}</ol>
+{% endif %}
+{% if w.visual_identity %}<h4>Look</h4><p>{{ w.visual_identity }}</p>{% endif %}
+{% endif %}
+
+{% set ps = b.power_system %}
+{% if ps %}
+<h3>Power system{% if ps.name %}: {{ ps.name }}{% endif %}</h3>
+{% if ps.tiers %}
+<p class="meta">The ladder, lowest first. The protagonist must climb it — never fall — which is what the power-progression gate checks.</p>
+<ol class="ladder">{% for tier in ps.tiers %}<li>{{ tier }}</li>{% endfor %}</ol>
+{% endif %}
+{% if ps.cost_of_power %}<h4>Cost of power</h4><p>{{ ps.cost_of_power }}</p>{% endif %}
+{% endif %}
+
+{% if b.tone_guardrails %}
+<h3>Tone</h3>
+<ul>{% for g in b.tone_guardrails %}<li>{{ g }}</li>{% endfor %}</ul>
+{% endif %}
+{% endif %}

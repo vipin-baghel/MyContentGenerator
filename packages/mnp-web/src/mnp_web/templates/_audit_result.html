@@ -1,0 +1,32 @@
+{# One audit's result (`audit`, an `outcomes.AuditResult`): shared by the Run
+   screen and the story's Continuity tab. #}
+<p><span class="badge {{ audit.verdict | verdict_class }}">{{ audit.verdict | verdict_title }}</span> {{ audit.sentence }}</p>
+<dl class="facts wide">
+  {% if audit.audited %}<dt>Read</dt><dd>{% for c in audit.audited %}<code>{{ c }}</code>{% if not loop.last %}, {% endif %}{% endfor %}</dd>{% endif %}
+  {% if audit.not_audited %}<dt>Not read</dt><dd class="warn-text">{% for c in audit.not_audited %}<code>{{ c }}</code>{% if not loop.last %}, {% endif %}{% endfor %} — the ceiling stopped it first: audit {{ 'it' if audit.not_audited | length == 1 else 'them' }} again with a higher one</dd>{% endif %}
+  {% if audit.skipped %}<dt>Skipped</dt><dd>{% for c in audit.skipped %}<code>{{ c }}</code>{% if not loop.last %}, {% endif %}{% endfor %} — nothing to audit {{ 'it' if audit.skipped | length == 1 else 'them' }} against</dd>{% endif %}
+  {% if audit.gate_verdict %}<dt>Gates</dt><dd>{{ audit.gate_verdict | verdict_title }} — re-run beside it and reported, not stamped: <code>validate</code> re-stamps</dd>{% endif %}
+  {% if audit.spent_usd is not none %}<dt>Spent</dt><dd>{{ audit.spent_usd | usd }}</dd>{% endif %}
+</dl>
+{% for chapter in audit.flagged %}
+<h4><code>{{ chapter.chapter_id }}</code></h4>
+{% for c in chapter.contradictions %}
+<div class="contradiction">
+  <p><span class="label">Contradiction</span>{% if c.scene %} <code>{{ c.scene }}</code>{% endif %} {{ c.claim }}</p>
+  <p class="meta">Conflicts with: {{ c.conflicts_with }}</p>
+  {% if c.suggested_fix %}<p class="meta">Suggested fix: {{ c.suggested_fix }}</p>{% endif %}
+</div>
+{% endfor %}
+{% for c in chapter.minor %}
+<div class="contradiction minor">
+  <p><span class="label">Minor contradiction</span>{% if c.scene %} <code>{{ c.scene }}</code>{% endif %} {{ c.claim }}</p>
+  <p class="meta">Conflicts with: {{ c.conflicts_with }}</p>
+  {% if c.suggested_fix %}<p class="meta">Suggested fix: {{ c.suggested_fix }}</p>{% endif %}
+</div>
+{% endfor %}
+{% if chapter.warnings %}<ul class="reasons">{% for w in chapter.warnings %}<li>{{ w }}</li>{% endfor %}</ul>{% endif %}
+{% endfor %}
+{% if audit.report_problem %}<p class="meta">The findings themselves are not shown: {{ audit.report_problem }}. The counts above are from its last event.</p>
+{% elif audit.contradictions and not audit.flagged %}<p class="meta">Its report lists no finding by chapter.</p>{% endif %}
+{% if audit.minor_contradictions %}<p class="meta">A minor contradiction is reported and never regenerated, and does not count against the verdict: worth reading, and fixing by hand if it matters.</p>{% endif %}
+{% if audit.contradictions %}<p class="meta">Nothing was regenerated: fix the script by hand on the Edit screen (or regenerate the chapter), then validate.</p>{% endif %}

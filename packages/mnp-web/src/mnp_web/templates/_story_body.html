@@ -1,0 +1,66 @@
+{# The part of the Story screen that changes with the part and section tabs.
+   Rendered whole into story.html, and alone for an HTMX swap of #story-body. #}
+{% set part_no = part.number if part else none %}
+{% if story.kind == 'multipart' %}
+<nav class="tabs parts" aria-label="Parts">
+  {% for p in story.parts %}
+  {% set url = story_url(story.rel, part=p.number, section=requested_section) %}
+  <a href="{{ url }}" hx-get="{{ url }}" hx-target="#story-body" hx-push-url="true"{% if p.number == part_no %} aria-current="page"{% endif %}>
+    Part {{ p.number }}
+    {% if p.verdict %}<span class="tag {{ p.verdict | verdict_class }}">{{ p.verdict | verdict_title }}</span>
+    {% else %}<span class="tag v-none">{{ p.state_words }}</span>{% endif %}
+  </a>
+  {% endfor %}
+</nav>
+
+{% if part %}
+<section class="part-head" aria-labelledby="part-h">
+  <h2 id="part-h">Part {{ part.number }} of {{ story.parts_total }}{% if part.title %}<span class="part-title">{{ part.title }}</span>{% endif %}</h2>
+  {% if bundle and bundle.manifest %}
+  {% set m = bundle.manifest %}
+  <dl class="facts wide">
+    <dt>Verdict</dt><dd><span class="badge {{ m.gates.quality | verdict_class }}">{{ m.gates.quality | verdict_title }}</span>
+      {% if not bundle.loaded %}<span class="meta">This is the stamp beside a script.json that does not load, so it is not a verdict on anything that can be produced.</span>
+      {% elif part.indexed_verdict and part.indexed_verdict != m.gates.quality %}<span class="meta">story.json still says {{ part.indexed_verdict | verdict_title }} from when it was written; this bundle's own stamp is the current one.</span>{% endif %}</dd>
+    <dt>Running time</dt><dd>{{ m.plan.estimated_final_s | duration }} projected, against a target of {{ m.plan.target_duration_s | duration }}</dd>
+    <dt>Chapters</dt><dd>{{ m.plan.chapter_count }}{% if part.chapters %} ({{ part.chapters | join(', ') }}){% endif %} · {{ m.plan.total_words | number }} words · {{ m.plan.total_scenes | number }} scenes</dd>
+    {% if part.arcs %}<dt>Arcs</dt><dd>{{ part.arcs | join(', ') }}</dd>{% endif %}
+    <dt>Validated</dt><dd>{{ m.validated_at | when }}{% if m.validator %} by {{ m.validator }}{% endif %}</dd>
+    {% include "_originality_fact.html" %}
+  </dl>
+  {% if bundle.loaded and part.status == 'written' and not active_job and not story.ambiguous %}
+  <p><a href="{{ edit_url(story.rel, part=part.number) }}">Edit part {{ part.number }}'s narration</a></p>
+  {% endif %}
+  {% elif part.state in ('missing', 'unreadable') %}
+  <p>{{ "This part is listed as written, but its bundle is not there" if part.state == 'missing' else "This part's bundle could not be read" }}; what is wrong is listed above.{% if part.chapters %} Its chapters: {{ part.chapters | join(', ') }}.{% endif %}</p>
+  {% else %}
+  <p>This part is {{ part.status }}: its chapters are planned{% if part.chapters %} ({{ part.chapters | join(', ') }}){% endif %} but no bundle has been written for it. <code>mnp-story generate … --resume --through-part {{ part.number }}</code> buys its prose{% if story.continuation == 'part' and part.status == 'planned' %}, and <a href="/new?from={{ story.rel | urlencode }}&amp;part={{ part.number }}">buying {{ 'it' if part.number == story.next_part else 'up to it' }}</a> does the same from here, through the review and its confirmation{% elif story.continuation == 'resume' %}; the run that was writing it stopped, and the resume offered above continues it{% elif story.checkpoint_unread %}; the checkpoint could not be read here ({{ story.checkpoint_unread }}), so buying it is not offered{% endif %}.</p>
+  {% endif %}
+</section>
+{% endif %}
+{% endif %}
+
+<nav class="tabs sections" aria-label="Sections">
+  {% for s in sections %}
+  {% if s.available %}
+  {% set url = story_url(story.rel, part=part_no, section=s.key) %}
+  <a href="{{ url }}" hx-get="{{ url }}" hx-target="#story-body" hx-push-url="true"{% if s.key == section %} aria-current="page"{% endif %}>{{ s.label }}</a>
+  {% else %}
+  <span class="tab-off" title="{{ s.why_not }}">{{ s.label }}</span>
+  {% endif %}
+  {% endfor %}
+</nav>
+
+<section id="section" class="section" aria-labelledby="section-h">
+{% if section and story.writes_outline_prose and section in ('blueprint', 'cast', 'outline', 'originality') %}
+<p class="banner">From the <code>mnp-story outline</code> run in this folder, whose prose {% if running %}run <a href="/runs/{{ running.job.run_id }}"><code>{{ running.job.run_id }}</code></a> is writing{% else %}the checkpoint here continues{% endif %}: the blueprint and outline its chapters are written from, as its checkpoint holds them.</p>
+{% elif section and story.sidecars_are_earlier and section in ('blueprint', 'cast', 'outline', 'originality') %}
+<p class="banner warn-box">From an earlier <code>mnp-story outline</code> run in this folder, {% if story.checkpoint_known %}not the run whose checkpoint is here: that run was started fresh, and writes its own blueprint and outline — kept in its checkpoint, and written here only with its bundle — which differ from these{% else %}which may not be what the run here is writing: its checkpoint could not be read, so whether that run continued this outline or was started fresh, with a blueprint and outline of its own, is not said{% endif %}.</p>
+{% endif %}
+{% if section %}
+{% include "sections/" ~ section ~ ".html" %}
+{% else %}
+<h2 id="section-h">Nothing to show yet</h2>
+<p>This directory has no blueprint, outline or prose to read.</p>
+{% endif %}
+</section>

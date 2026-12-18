@@ -1,0 +1,74 @@
+{% extends "base.html" %}
+{% block title %}Run {{ job.run_id }}{% endblock %}
+{# Without JavaScript, a run still going reloads itself each minute, as often
+   as mnp-story sends a heartbeat; run.js follows the stream instead. #}
+{% block head %}{% if job.is_active %}<noscript><meta http-equiv="refresh" content="60; url=/runs/{{ job.run_id }}"></noscript>{% endif %}{% endblock %}
+{% block content %}
+<nav class="crumbs" aria-label="Breadcrumb"><a href="/runs">Runs</a> <span aria-hidden="true">›</span> <code>{{ job.run_id }}</code></nav>
+<h1><code>{{ heading }}</code>{% if story and story.rel %} <span class="h-sub">into <code>{{ story.rel }}</code></span>{% endif %}</h1>
+{% if premise %}<p class="premise lede"><span class="label">Premise</span> {{ premise }}</p>{% endif %}
+
+{% if problems %}
+<div class="banner problem" role="alert"><ul>{% for p in problems %}<li>{{ p }}</li>{% endfor %}</ul></div>
+{% endif %}
+
+<div id="run-live" {% if job.is_active %}data-run-events="/api/runs/{{ job.run_id }}/events?after={{ view.last_number }}" data-run-live="/runs/{{ job.run_id }}/live"{% endif %}>
+{% include "_run_live.html" %}
+</div>
+
+<section class="panel controls" aria-labelledby="controls-h">
+  <h2 id="controls-h" class="visually-hidden">Controls</h2>
+  {% if job.is_active %}
+  <details class="stop">
+    <summary class="button danger">Stop this run…</summary>
+    <p>Stopping ends <code>{{ program_name }}</code> and everything it started. {% if install %}A download stopped part-way is picked up where it stopped when the install is started again from Settings; every file already checked is kept. {% elif job.command == 'generate' %}The run is checkpointed after every finished chapter, so a resume continues from the last one; the chapter in progress is lost, and what it had spent is still spent.{% elif job.command == 'produce' %}Every finished narration, image, clip and chapter render is kept, and resuming the production redoes none of them.{% else %}What it has written so far is kept.{% endif %}</p>
+    <form method="post" action="/runs/{{ job.run_id }}/stop">
+      <button type="submit" class="danger">Yes, stop it</button>
+    </form>
+  </details>
+  {% if install %}<p class="meta">When it finishes, <a href="/settings">Settings</a> shows the provider ready.</p>{% endif %}
+  <p class="meta">Closing this page does not stop the run. <a href="/runs/{{ job.run_id }}">Refresh</a> to see the latest without the live view; without JavaScript this page reloads itself each minute.</p>
+  {% elif offer == 'resume' %}
+  <form method="post" action="/runs/{{ job.run_id }}/resume">
+    <p>This run {{ job.status }} before it finished its work. A resume is a new run that continues from its checkpoint (<code>--resume</code>), with the same options; it is reviewed and confirmed like any other, and you can raise the ceiling on the review.</p>
+    <button type="submit" class="primary">Review a resume</button>
+  </form>
+  {% elif offer == 'again' %}
+  <form method="post" action="/runs/{{ job.run_id }}/resume">
+    {% if job.started_at %}
+    <p>This run {{ job.status }} before it wrote its first checkpoint, so there is nothing to resume. Starting it again is a new run with the same options, from the beginning; it is reviewed and confirmed like any other.</p>
+    <button type="submit" class="primary">Review starting it again</button>
+    {% else %}
+    <p>This run never started, so nothing was spent. Starting it is reviewed and confirmed like any other run.</p>
+    <button type="submit" class="primary">Review starting it</button>
+    {% endif %}
+  </form>
+  {% endif %}
+  {% if install and job.is_terminal %}
+  <p>{% if job.status == 'succeeded' %}Installed. <a class="button primary" href="/settings">Back to Settings</a>{% else %}This install {{ job.status }} before it finished. Starting it again from <a href="/settings">Settings</a> picks up where it stopped: every file already downloaded and checked is kept.{% endif %}</p>
+  {% endif %}
+  {% if produce_resume %}
+  <p>This production {{ job.status }} before it finished. Resuming it continues its project and redoes nothing already narrated, drawn or rendered; it is reviewed first, from the Produce screen.</p>
+  <p><a class="button primary" href="{{ produce_resume }}">Review resuming this production</a></p>
+  {% endif %}
+  {% if resumed_by %}<p>Continued by {% for r in resumed_by %}<a href="/runs/{{ r }}"><code>{{ r }}</code></a>{% if not loop.last %}, {% endif %}{% endfor %}.</p>{% endif %}
+  {% if superseded %}<p>Run <a href="/runs/{{ superseded.run_id }}"><code>{{ superseded.run_id }}</code></a> has run on this story since{% if superseded.status == 'succeeded' %} and finished{% elif superseded.is_active %} and is {{ superseded.status }}{% endif %}, so nothing is offered here: a resume now would continue that run, not this one{% if not superseded.is_active %}, and whatever is left is offered from its page{% endif %}.</p>{% endif %}
+  {% if job.resumes_run_id %}<p>Continues <a href="/runs/{{ job.resumes_run_id }}"><code>{{ job.resumes_run_id }}</code></a>.</p>{% endif %}
+</section>
+
+<section class="panel" aria-labelledby="log-h">
+  <h2 id="log-h">Event log</h2>
+  {% if view.hidden_lines %}<p class="meta">{{ view.hidden_lines }} earlier lines are in <code>{{ job.events_path }}</code>.</p>{% endif %}
+  <ol id="run-log" class="log" aria-live="off">
+    {% for line in view.lines %}<li class="log-{{ line.level }}" data-n="{{ line.number }}"><span class="log-when">{{ line.when }}</span> <span class="log-kind">{{ line.kind }}</span> <span class="log-msg">{{ line.message }}</span></li>
+    {% else %}<li class="log-empty meta">No events yet.</li>{% endfor %}
+  </ol>
+  {% if command_line %}
+  <details><summary>Run it again from a shell</summary>
+    <p class="help">Exactly what this server ran (<code>argv.json</code>), for cmd.exe on Windows or sh elsewhere — not PowerShell.</p>
+    <pre class="cmd"><code>{{ command_line }}</code></pre>
+  </details>
+  {% endif %}
+</section>
+{% endblock %}
+{% block scripts %}{% if job.is_active %}<script src="{{ url_for('static', path='run.js') }}" defer></script>{% endif %}{% endblock %}

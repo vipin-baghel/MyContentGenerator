@@ -1,0 +1,135 @@
+{% extends "base.html" %}
+{# shown_title: the story's, or — for a run writing the prose of the outline here — that outline's, whose blueprint it writes from. #}
+{% block title %}{{ shown_title }}{% endblock %}
+{% block content %}
+<nav class="crumbs" aria-label="Breadcrumb"><a href="{{ library_url | default('/') }}">Library</a> <span aria-hidden="true">›</span> <code>{{ story.rel }}</code></nav>
+
+<header class="story-head">
+  <h1>{{ shown_title }}</h1>
+  {% if story.premise %}<p class="premise lede"><span class="label">Premise</span> {{ story.premise }}</p>{% endif %}
+
+  <div class="verdict-line {{ story.verdict | verdict_class }}">
+    <span class="badge big {{ story.verdict | verdict_class }}">{{ story.verdict | verdict_title }}</span>
+    <p>
+    {% if story.verdict %}
+      {% set unwritten = story.parts_total - story.parts_written %}
+      {# Stale: the verdict is on the script as it was last validated, and the
+         sentence must not promise production that mnp-produce will refuse. #}
+      {% set changed = (story.stale | length) > 0 %}
+      {% if story.kind == 'multipart' and unwritten > 0 %}
+      For the {{ plural(story.parts_written, 'written part') }} of {{ story.parts_total }}{% if story.parts_written > 1 %}, the worst of their verdicts{% endif %}: {{ reports.verdict_sentence(story.verdict, stale=changed, part=story.parts_written > 1, why=story.stale_kind) }}
+      The other {{ unwritten }} {{ 'has' if unwritten == 1 else 'have' }} no prose yet, so nothing in {{ 'it' if unwritten == 1 else 'them' }} has been checked.
+      {% else %}
+      {{ reports.verdict_sentence(story.verdict, stale=changed, part=story.kind == 'multipart', why=story.stale_kind) }}
+      {% if story.kind == 'multipart' %}This is the worst of the parts' verdicts; each part's is on its tab.{% endif %}
+      {% endif %}
+    {% elif story.ambiguous %}
+      This folder holds two stories — a single bundle at its root and a story in parts — so it has no one verdict. What the root bundle is, is said below; the parts are shown here, each with its verdict on its tab.
+    {% elif story.kind == 'multipart' and not story.complete %}
+      Not every part of this story reads, so it has no verdict as a whole: the worst of the parts that do read would stand in for the one that does not. What is wrong is listed below; each readable part's verdict is on its tab.
+    {% elif story.kind == 'outline' %}
+      An outline for review: the blueprint and arc outline, and no prose. Nothing has been gated yet.
+      {% if story.outline_checkpoint %}<a href="/new?from={{ story.rel | urlencode }}">Buy the prose</a> when it reads well: it continues this outline's checkpoint, so {% if story.checkpoint.holds.outline and story.outline_is_checkpoints %}the blueprint and arc outline you read here are the ones the chapters are written from, and are not bought again{% elif story.checkpoint.holds.outline %}the chapters are written from the blueprint and arc outline its checkpoint holds, which are not the files shown here{% elif story.earlier_arc_outline %}the blueprint is kept, and a new arc outline is written first — not the one shown here, which is an earlier outline run's{% else %}the blueprint is kept, and the arc outline is written first{% endif %}.{% if story.parts_total > 1 %} Or <a href="/new?from={{ story.rel | urlencode }}&amp;part=1">buy only part 1</a> first.{% endif %}
+      {% elif story.has_checkpoint %}Buying its prose is not offered here: its checkpoint could not be read ({{ story.checkpoint_unread or 'it was not asked' }}), and continuing it is priced from what it holds.
+      {% elif not story.premise %}Buying its prose is not offered here: it has no checkpoint to continue, and no premise to start from — <code>plan.json</code>, which records it, is missing or does not say.
+      {% elif story.has_outline %}<a href="/new?from={{ story.rel | urlencode }}">Buy the prose</a> when it reads well — as a new story from its premise: this outline predates the checkpoint a continuation needs.{% endif %}
+    {% elif story.checkpoint_only %}
+      A run has checkpointed here and written no file yet{% if story.checkpoint_known %}: {{ story.checkpoint.whose }} checkpoint{% endif %}.
+    {% elif story.kind == 'in_progress' %}
+      A run has checkpointed here and not yet written its bundle.
+    {% elif story.kind == 'incomplete' %}
+      This directory could not be read as a whole story; what is wrong is listed below. Whatever does read is still shown.
+    {% else %}
+      {{ reports.verdict_sentence(none) }}
+    {% endif %}
+    </p>
+  </div>
+
+  {% if active_job and running and running.prose_of %}
+  <p class="banner running">Run <a href="/runs/{{ active_job.run_id }}"><code>{{ active_job.run_id }}</code></a> is {{ active_job.status }}, writing the prose of this outline: it continues the outline's checkpoint (<code>generate --resume</code>), so the blueprint and arc outline in this folder, “{{ running.prose_of }}”, are the ones its chapters are written from. The story's bundle is written when it finishes; until then what is shown is the outline.</p>
+  {% elif active_job %}
+  <p class="banner running">Run <a href="/runs/{{ active_job.run_id }}"><code>{{ active_job.run_id }}</code></a> ({{ active_job.command }}) is {{ active_job.status }} on this story. What is shown is what is on disk now.</p>
+  {% elif story.continuation == 'resume' %}
+  {% set cp = story.checkpoint %}
+  <p class="banner">{% if story.kind == 'bundle' %}The checkpoint here is a later run's, which stopped before it finished; what is shown is an earlier run's bundle, which that run replaces when it finishes.{% elif story.kind == 'multipart' %}The last run here stopped before it finished{% if story.resume_through_part %} part {{ story.resume_through_part }}{% endif %}.{% elif story.checkpoint_only %}A run stopped here before it wrote any file: {{ cp.whose }} checkpoint.{% else %}A run here stopped before it wrote its bundle{% if story.writes_outline_prose %}: the prose of this outline, continuing its checkpoint{% endif %}.{% endif %}
+    Its checkpoint holds {{ cp.holds_words }}, last saved {{ story.checkpoint_saved | when }}, and a resume buys {% if cp.chapters_left is not none %}{{ plural(cp.chapters_left, 'chapter') }} more{% else %}what is left{% endif %}{% if cp.step.needs_confirmation %} — more than its run was confirmed for ({{ cp.step.reason }}), so it is asked for again{% endif %}.
+    If no run is going, <code>mnp-story generate … -o {{ story.path | shell_arg }} --resume</code> continues it, with the settings its checkpoint records.
+    {% if not story.linked_out %}<a href="/new?resume={{ story.rel | urlencode }}">Review a resume</a> does the same from here: the form is filled in from the checkpoint, and the review prices only what is left before anything is spent.{% endif %}</p>
+  {% elif story.continuation == 'part' %}
+  <p class="banner">{{ story.parts_written }} of {{ story.parts_total }} parts are written; the rest are planned. <a href="/new?from={{ story.rel | urlencode }}&amp;part={{ story.next_part }}">Buy part {{ story.next_part }}</a>{% if story.next_part < story.parts_total %}, or <a href="/new?from={{ story.rel | urlencode }}&amp;part=all">buy the rest</a> (parts {{ story.next_part }}–{{ story.parts_total }}){% endif %}: it continues this story's checkpoint (<code>generate --resume --through-part N</code>), keeps the parts already written exactly as they are, and is reviewed with the price of what it adds before anything is spent.</p>
+  {% elif story.continuation == 'prose' and story.kind != 'outline' %}
+  <p class="banner">An outline stopped here before it wrote its files: its checkpoint holds {{ story.checkpoint.holds_words }}. <a href="/new?from={{ story.rel | urlencode }}">Buy the prose</a> continues it — the arc outline and every chapter, not only what is left of an outline — reviewed with its price before anything is spent.</p>
+  {% elif story.checkpoint_unread %}
+  <p class="banner warn-box">Its checkpoint could not be read: {{ story.checkpoint_unread }}. So {% if story.kind in ('in_progress', 'outline') %}whether a run here stopped before it finished, and what continuing it would buy,{% else %}whether a run here since stopped before it finished{% endif %} is not said here, and no continuation is offered. <code>mnp-story show {{ story.path | shell_arg }} --what checkpoint</code> reads it where mnp-story is installed.</p>
+  {% elif story.kind == 'in_progress' and story.checkpoint_known %}
+  <p class="banner">Its checkpoint ({{ story.checkpoint.whose }}) holds {{ story.checkpoint.holds_words }}, and a resume would buy nothing from it{% if story.checkpoint.problem %}: {{ story.checkpoint.problem }}{% endif %}.</p>
+  {% endif %}
+  {% if story.earlier_outline_title and not (running and running.prose_of) %}
+  <p class="banner warn-box">The blueprint and outline in this folder, “{{ story.earlier_outline_title }}”, are an earlier <code>mnp-story outline</code> run's. The checkpoint here is not that outline's: it is {% if story.checkpoint.kind == 'outline' %}another outline run's, started in this folder since and stopped before it wrote its files, which keeps its own blueprint in its checkpoint{% if story.checkpoint.title %} (“{{ story.checkpoint.title }}”, the title above){% endif %}: continuing it writes the story from that blueprint, not the one shown{% else %}a run started fresh in this folder, which keeps its own blueprint in its checkpoint{% if story.checkpoint.title %} (“{{ story.checkpoint.title }}”, the title above){% endif %} and writes it here only with its bundle{% endif %}.</p>
+  {% endif %}
+  {% if story.earlier_arc_outline %}
+  <p class="banner warn-box">The arc outline in this folder (<code>outline.json</code>), and the chapter count and spend it came with, are an earlier <code>mnp-story outline</code> run's. This outline's checkpoint holds the blueprint shown and no arc outline yet: Buy the prose writes a new arc outline first, and the chapters are written from that one, not from the one on the Outline tab.</p>
+  {% endif %}
+  {% for b in story.stale if b.loaded %}
+  {% set why = stale_reason(b) %}
+  <p class="banner warn-box">{% if story.kind == 'multipart' %}{{ b.path.name }}: {{ why.clause if why else 'its stamp no longer vouches for it' }}{% else %}{{ why.sentence if why else 'Its stamp no longer vouches for it' }}{% endif %}. mnp-produce will refuse it until it is re-checked: run <code>mnp-story validate {{ b.path | shell_arg }}</code>{% if edit_offered(story) and not active_job and b.loaded %}, or validate it from the <a href="{{ edit_url(story.rel, part=b.manifest.part.number if story.kind == 'multipart' else none) }}">Edit screen</a>{% endif %}.{% if why and why.note %} {{ why.note }}{% endif %}</p>
+  {% endfor %}
+  {% for p in story.parts_behind %}
+  <p class="banner warn-box">part_{{ '%02d' % p.number }}: the parts before it have changed since it was validated — a scene was cut or added — so a promised answer it cites may no longer exist. Its stamp still says {{ p.verdict | verdict_title }}, and only validating it again says whether that still holds: run <code>mnp-story validate {{ p.bundle.path | shell_arg }}</code>{% if not active_job %}, or validate it from the <a href="{{ edit_url(story.rel, part=p.number) }}">Edit screen</a>{% endif %}.</p>
+  {% endfor %}
+  {% if not active_job %}
+  {% for number, b in validate_offered(story) %}
+  <p class="banner warn-box">{{ (b.path.name ~ ': ') if number }}script.json does not load, so this bundle cannot be read or produced. <code>mnp-story validate</code> repairs the plan counts a hand edit leaves out of step and says what else is wrong: <a href="{{ edit_url(story.rel, part=number) }}">validate it from the Edit screen</a>, or run <code>mnp-story validate {{ b.path | shell_arg }}</code>.</p>
+  {% endfor %}
+  {% endif %}
+  {% if edit_offered(story) and not active_job %}
+  <p class="edit-link"><a class="button" href="{{ edit_url(story.rel) }}">Edit the narration</a> <span class="meta">One scene at a time{% if story.kind == 'multipart' %}, one part at a time{% endif %}, then validate — which re-stamps the bundle so it can be produced.</span></p>
+  {% endif %}
+  {% if not active_job and (regen_offered(story) or audit_offered(story)) %}
+  <p class="edit-link rework">{% if regen_offered(story) %}<a class="button" href="/story/{{ story.rel | urlencode }}/regenerate">Regenerate a chapter…</a> {% endif %}{% if audit_offered(story) %}<a class="button" href="{{ audit_url(story.rel, part=part.number if part else none) }}">Re-run the consistency audit…</a>{% endif %} <span class="meta">Paid: each is priced by mnp-story's free pre-flight and confirmed on a review, with a ceiling, before anything is spent.</span></p>
+  {% endif %}
+  {% for problem in story.all_problems %}
+  <p class="banner problem">{{ problem }}</p>
+  {% endfor %}
+
+  <dl class="facts wide">
+    <dt>Kind</dt><dd>{{ story.kind_label }}</dd>
+    {% if story.kind == 'multipart' %}
+    <dt>Parts</dt><dd>{{ story.parts_written }} of {{ story.parts_total }} written</dd>
+    {% elif story.kind == 'outline' %}
+    <dt>Parts</dt><dd>{{ story.parts_total }} planned</dd>
+    {% endif %}
+    {% if story.projected_s is not none %}
+    <dt>Running time</dt>
+    <dd>{{ story.projected_s | duration }} projected, against a target of {{ story.target_s | duration }}{% if story.duration_is_per_part %} per part{% endif %}{% if story.kind == 'multipart' and story.parts_written < story.parts_total %} (written parts only){% endif %}</dd>
+    {% endif %}
+    {% if story.chapters is not none %}<dt>Chapters</dt><dd>{{ story.chapters | number }}{% if story.words is not none %} · {{ story.words | number }} words{% endif %}</dd>{% endif %}
+    <dt>Spend</dt>
+    <dd>
+      {% if story.spend %}
+        {{ story.spend | spend(story.spend_assumed_usd) }}{% if story.kind == 'multipart' %}, the whole story so far{% elif story.kind == 'in_progress' %}, so far, as its checkpoint records it{% endif %}
+        {% if story.spend.by_stage %}
+        <details class="inline"><summary>by pass</summary>
+          <ul class="plain">{% for stage, usd in story.spend.by_stage.items() %}<li><code>{{ stage }}</code> {{ usd | usd }}</li>{% endfor %}</ul>
+        </details>
+        {% endif %}
+        {% if running and running.spend %}<div class="meta">Run <code>{{ running.job.run_id }}</code> has reported {{ running.spend.spent_usd | usd }} so far.</div>{% endif %}
+      {% elif running and running.spend %}{{ running.spend.spent_usd | usd }} so far, over {{ plural(running.spend.calls or 0, 'call') }}{% if running.spend.unknown_cost_calls %} ({{ running.spend.unknown_cost_calls }} of unknown cost, so this is a floor{% if running.spend.assumed_usd %}; the ceiling assumes about {{ running.spend.assumed_usd | usd }} for them and counts it too{% endif %}){% elif running.spend.assumed_usd %} (and about {{ running.spend.assumed_usd | usd }} assumed for calls of unknown cost, which the ceiling counts){% endif %}, as run <code>{{ running.job.run_id }}</code> reports it while it goes{% if running.prose_of %} — the outline's spend included, since its checkpoint carries it{% endif %}
+      {% else %}unknown — {{ story.spend_note }}{% endif %}
+    </dd>
+    {% if story.generated_at %}<dt>Generated</dt><dd>{{ story.generated_at | when }}{% if story.generated_by %} by {{ story.generated_by }}{% endif %}</dd>{% endif %}
+    {% if story.kind == 'bundle' and bundle and bundle.manifest %}
+    <dt>Validated</dt><dd>{{ bundle.manifest.validated_at | when }}{% if bundle.manifest.validator %} by {{ bundle.manifest.validator }}{% endif %}</dd>
+    {% include "_originality_fact.html" %}
+    {% endif %}
+    {% if story.models %}
+    <dt>Models</dt>
+    <dd>{% set distinct = story.models.values() | unique | list %}{% if distinct | length == 1 %}{{ distinct[0] }} for every pass{% else %}{% for pass_name, model in story.models.items() %}<code>{{ pass_name }}</code> {{ model }}{% if not loop.last %} · {% endif %}{% endfor %}{% endif %}</dd>
+    {% endif %}
+  </dl>
+</header>
+
+<div id="story-body">
+{% include "_story_body.html" %}
+</div>
+{% endblock %}

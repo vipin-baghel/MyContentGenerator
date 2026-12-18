@@ -1,0 +1,75 @@
+{% extends "base.html" %}
+{# Regenerate one chapter (`mnp-story regen-chapter`, PRD 11.2): the chapter,
+   the notes the prompt is given, and what happens next. Submitting prices it
+   with the free pre-flight and opens the review; nothing is spent here. #}
+{% block title %}Regenerate {{ chapter or 'a chapter' }} · {{ story.title }}{% endblock %}
+{% block content %}
+<nav class="crumbs" aria-label="Breadcrumb"><a href="{{ library_url | default('/') }}">Library</a> <span aria-hidden="true">›</span> <a href="{{ story_url(story.rel, part=place.part) }}"><code>{{ story.rel }}</code></a> <span aria-hidden="true">›</span> Regenerate a chapter</nav>
+<h1>Regenerate {% if chapter %}<code>{{ chapter }}</code> {{ chapter_title }}{% else %}a chapter{% endif %}</h1>
+{% if place.part %}<p class="lede">Part {{ place.part }} of {{ story.parts_total }} of {{ story.title }}.</p>{% else %}<p class="lede">{{ story.title }}</p>{% endif %}
+
+{% if problems %}
+<div class="banner problem" role="alert">
+  <p><strong>Nothing was started or spent.</strong></p>
+  <ul>{% for p in problems %}<li>{{ p }}</li>{% endfor %}</ul>
+  {% if notes_too_long %}<p>The notes you sent were {{ plural(notes_length, 'character') }}, far past what mnp-story takes, so they are not shown back.</p>{% endif %}
+</div>
+{% endif %}
+
+{% if job %}
+<section class="panel" aria-labelledby="busy-h">
+  <h2 id="busy-h">A run is going on this story</h2>
+  <p class="banner">Run <a href="/runs/{{ job.run_id }}"><code>{{ job.run_id }}</code></a> ({{ job.command }}) is {{ job.status }} on this story, so nothing is started here until it ends: a regeneration rewrites the part and the checkpoint that run is writing.</p>
+  <p><a href="{{ back }}">Back to the story</a></p>
+</section>
+{% elif not offered %}
+<section class="panel" aria-labelledby="none-h">
+  <h2 id="none-h">No chapter here can be regenerated</h2>
+  <p>{% if not story.has_checkpoint %}A chapter is written again against the record its story's checkpoint keeps (<code>.work/story_state.json</code>), and this folder has none — a bundle copied without its story's <code>.work/</code> cannot have one regenerated.{% else %}This story has no written bundle that reads.{% endif %}</p>
+  <p><a href="{{ back }}">Back to the story</a></p>
+</section>
+{% elif not cli %}
+<section class="panel" aria-labelledby="cli-h">
+  <h2 id="cli-h">mnp-story is not available</h2>
+  <p>A regeneration is priced and run by mnp-story, and this server cannot run one that has <code>regen-chapter --dry-run</code>: it is not installed beside this server or on PATH, or it is older than the command.</p>
+  <p><a href="{{ back }}">Back to the story</a></p>
+</section>
+{% elif not chapter %}
+<section class="panel" aria-labelledby="choose-h">
+  <h2 id="choose-h">Choose the chapter</h2>
+  {% if asked %}<p class="warn-text"><code>{{ asked }}</code> is not a written chapter of this story.</p>{% endif %}
+  <ul class="plain">
+    {% for number, cid, title in chapters %}
+    <li><a href="{{ regen_url(story.rel, cid) }}"><code>{{ cid }}</code> {{ title }}</a>{% if number %} <span class="tag">Part {{ number }}</span>{% endif %}</li>
+    {% endfor %}
+  </ul>
+</section>
+{% else %}
+<section class="panel" aria-labelledby="how-h">
+  <h2 id="how-h">What it does</h2>
+  <ul>
+    <li><code>{{ chapter }}</code> is written again from its plan, against the continuity record as it stood before it — across parts too — with the closing scenes of the chapter before it and what the draft put on the record that later chapters were written against. Your notes come first in its prompt.</li>
+    <li>It is audited and its record extracted, as a gate rewrite is, and it keeps its scene ids. Kept, its part is re-gated, written again and re-stamped{% if story.kind == 'multipart' %}, and every other part is left exactly as it is: a later part whose record cites scenes the new chapter moved is named on the run's page{% endif %}.</li>
+    <li><strong>The chapter as it stands is replaced</strong> — and with it any hand edits to it, validated or not: the part is compared with the copy mnp-story keeps in its checkpoint, and the review says whether there are any. A part whose <em>other</em> chapters were edited by hand, or its title, a character or a look, is refused, since rewriting it from the checkpoint would revert those edits.</li>
+    <li>The new chapter is discarded, and this one kept, exactly when a gate rewrite's would be: more contradictions, a structural gate made worse, a later chapter's record no longer fitting, a death, an answer or a change of look taken back that later chapters were written with, or a later look moved to another id{% if story.kind == 'multipart' %} — and when it would change the looks another part is drawn with, since every other part is left as it is{% endif %}. What it spent is spent either way.</li>
+  </ul>
+  {% if stale %}<p class="banner warn-box">This part's <code>script.json</code> has been edited since its last validation. The review says, from mnp-story's pre-flight, whether those edits are in <code>{{ chapter }}</code> (the new chapter replaces them) or in other chapters (it is refused).</p>{% endif %}
+</section>
+
+<form class="panel" method="post" action="/story/{{ story.rel | urlencode }}/regenerate" aria-labelledby="notes-h">
+  <h2 id="notes-h">Notes for the prompt</h2>
+  <input type="hidden" name="chapter" value="{{ chapter }}">
+  <div class="field">
+    <label for="regen-notes">What to change, and why <span class="meta">(optional)</span></label>
+    <textarea id="regen-notes" name="notes" rows="6"{% if bound %} maxlength="{{ bound }}"{% endif %}>{{ notes }}</textarea>
+    <p class="help">{% if bound %}At most {{ bound }} characters reach the prompt, as mnp-story bounds them. {% endif %}Left empty, the chapter is written again from its plan alone.</p>
+  </div>
+  {% if backend_field %}{% include "_backend_field.html" %}{% endif %}
+  <div class="actions">
+    <button type="submit" class="primary">Review the price…</button>
+    <a href="{{ back }}">Back to the story</a>
+  </div>
+  <p class="help">Nothing is spent here: this runs mnp-story's free pre-flight (<code>regen-chapter --dry-run</code>) and shows its price and what it rewrites, with the ceiling, before you confirm.</p>
+</form>
+{% endif %}
+{% endblock %}

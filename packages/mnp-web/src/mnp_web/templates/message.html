@@ -1,0 +1,8 @@
+{% extends "base.html" %}
+{% block title %}{{ title }}{% endblock %}
+{% block head %}{% if refresh %}<meta http-equiv="refresh" content="3;url={{ refresh }}">{% endif %}{% endblock %}
+{% block content %}
+<h1>{{ title }}</h1>
+{% for line in lines %}<p>{{ line }}</p>{% endfor %}
+{% if links %}<p>{% for href, label in links %}<a href="{{ href }}">{{ label }}</a>{% if not loop.last %} · {% endif %}{% endfor %}</p>{% endif %}
+{% endblock %}

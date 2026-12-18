@@ -16,7 +16,7 @@ document.addEventListener("DOMContentLoaded", () => {
   document.querySelectorAll("[data-follow]").forEach((el) => {
     const id = el.dataset.follow;
     const log = el.matches("[data-log]") ? el : el.querySelector("[data-log]");
-    const source = new EventSource(`/jobs/${id}/events`);
+    const source = new EventSource(`${el.dataset.root}/jobs/${id}/events`);
     let first = true;
     source.onmessage = (e) => {
       if (first && log && el.matches("[data-log]")) { log.textContent = ""; }

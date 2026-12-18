@@ -1,0 +1,56 @@
+{% extends "base.html" %}
+{# The review of a regeneration, from `regen-chapter --dry-run --json`:
+   the chapter, the notes as received, the hand edits it replaces, the later
+   parts it may touch, the repairs, the price, the ceiling, and the one
+   confirmation that starts it. #}
+{% block title %}Review before spending: regenerate {{ chapter.chapter_id }}{% endblock %}
+{% block content %}
+{% set ch = chapter %}
+<nav class="crumbs" aria-label="Breadcrumb"><a href="{{ library_url | default('/') }}">Library</a> <span aria-hidden="true">›</span> {% if story_rel %}<a href="{{ story_url(story_rel) }}"><code>{{ story_rel }}</code></a> <span aria-hidden="true">›</span> {% endif %}Review</nav>
+<h1>Review before spending: regenerate <code>{{ ch.chapter_id }}</code></h1>
+<p class="lede">This is what <code>mnp-story regen-chapter</code> will do, from its own free pre-flight (<code>regen-chapter --dry-run --json</code>). Nothing has been spent. It starts only when you confirm below.</p>
+
+{% if review.notice %}<p class="banner warn-box" role="status">{{ review.notice }}</p>{% endif %}
+{% if problems %}
+<div class="banner problem" role="alert"><ul>{% for p in problems %}<li>{{ p }}</li>{% endfor %}</ul></div>
+{% endif %}
+
+{% if replaces_edits %}
+<p class="banner warn-box" role="note"><strong>Your hand edits to {{ replaces_edits | join(', ') }} are replaced.</strong> {{ replaces_edits | join(', ') }} differs from the copy mnp-story wrote and keeps in its checkpoint — edited by hand since, validated or not — and the new chapter is written from the checkpoint, not from your edit: if it is kept, what you changed is gone. To keep your edits, do not regenerate it; validating them does not change this.</p>
+{% endif %}
+
+<section class="panel" aria-labelledby="what-h">
+  <h2 id="what-h">What will run</h2>
+  <dl class="facts wide">
+    <dt>Command</dt><dd><code>mnp-story regen-chapter</code> — one chapter written again</dd>
+    {% include "_backend_fact.html" %}
+    <dt>Chapter</dt><dd><code>{{ ch.chapter_id }}</code> {{ ch.title }}{% if ch.parts and ch.parts > 1 %}, in part {{ ch.part }} of {{ ch.parts }}{% endif %}{% if ch.scene_ids %} — {{ plural(ch.scene_ids | length, 'scene') }} ({{ ch.scene_ids[0] }}–{{ ch.scene_ids[-1] }}){% endif %}{% if ch.words %}, {{ ch.words | number }} words{% endif %}</dd>
+    <dt>Notes</dt><dd>{% if pre.notes %}<span class="premise">{{ pre.notes }}</span> <span class="meta">— first in the prompt, as received</span>{% else %}None: a fresh draft of the chapter's plan{% endif %}</dd>
+    <dt>It replaces</dt><dd>The chapter as it stands, if the new one is kept{% if replaces_edits %} — <strong>and your hand edits to it</strong>{% endif %}. It keeps the chapter's scene ids.</dd>
+    {% if later_parts %}<dt>Later parts</dt><dd>Part{{ 's' if later_parts | length > 1 else '' }} {{ later_parts | join(', ') }} {{ 'were' if later_parts | length > 1 else 'was' }} written against the chapter as it stands. Each is left as it is and checked afterwards: the run's page names any whose verdict moved, or whose record now cites scenes the new chapter moved, and <code>validate</code> re-checks it.</dd>{% endif %}
+    {% if story_rel %}<dt>Story</dt><dd><a href="{{ story_url(story_rel) }}"><code>{{ story_rel }}</code></a></dd>{% endif %}
+    {% if sent %}<dt>Options</dt><dd><ul class="plain flags">{% for a in sent %}<li><code>{{ a }}</code></li>{% endfor %}</ul>
+      <span class="meta">Plus, set by this server: <code>--log-json</code>{% if gives_yes %}, and <code>--yes</code> once you confirm{% endif %}.</span></dd>{% endif %}
+  </dl>
+</section>
+
+<section class="panel" aria-labelledby="writes-h">
+  <h2 id="writes-h">What it will write</h2>
+  <ul class="plain">{% for w in writes %}<li><code>{{ w }}</code></li>{% endfor %}</ul>
+  {% if keeps %}<p>Left exactly as they are: {% for w in keeps %}<code>{{ w }}</code>{% if not loop.last %}, {% endif %}{% endfor %}.</p>{% endif %}
+  {% if replaces %}<p class="warn-text">Already there, and written again if the new chapter is kept: {% for w in replaces %}<code>{{ w }}</code>{% if not loop.last %}, {% endif %}{% endfor %}. Its part is re-gated and re-stamped as <code>generate</code> would stamp it.</p>{% endif %}
+  <h3>Repairs</h3>
+  {% if pre.repairs and pre.repairs.max_regenerations == 0 and pre.gate_policy in ('warn', 'fail') %}<p>None: the story was written under <code>--gate-failure {{ pre.gate_policy }}</code>, which buys no repair, so the new chapter is kept or discarded as drafted. The price still carries the repairs an ordinary chapter makes (about {{ pre.repairs.priced_in }}), so it should cost less than it. The story's own regeneration budget is not touched.</p>
+  {% elif pre.repairs %}<p>Up to {{ pre.repairs.max_regenerations }} rewrites inside the chapter, from its own allowance — an audit rewrite, a repair of a planned crossing the draft missed. The price carries the repairs an ordinary chapter makes (about {{ pre.repairs.priced_in }}, rounded up from the measured average), not every one allowed{% if pre.repairs.worst_case_usd %}: all of them taken, it comes to up to {{ pre.repairs.worst_case_usd | usd }}{% endif %}. The story's own regeneration budget is not touched.</p>{% endif %}
+  {% if pre.rekeys_images %}<p class="warn-text">This part was written before looks existed, so none of its scenes names its cast's look. Written again, every scene does (v1 where nothing changed, as PRD 8.3 asks), which changes the image hash of {{ plural(pre.rekeys_images, 'scene') }} in its other chapters though nothing they draw changes: production would redraw them once.</p>{% endif %}
+  {% if pre.looks_selected %}<p class="warn-text">This part carries only some of the looks of {{ pre.looks_selected | join(', ') }}, chosen over all its chapters (PRD 8.3). The new chapter may change which, and so what the part's other chapters draw: production would redraw those scenes. The run's page says how many.</p>{% endif %}
+  <h3>When it is discarded</h3>
+  <p>The new chapter is discarded, and the chapter as it stands kept, exactly when a gate rewrite's would be: more contradictions than the draft, a structural gate made worse, a later chapter's record no longer fitting, a death, an answer or a change of look taken back that later chapters were written with, or a later look moved to another id{% if later_parts %} — and when it would change the looks another part is drawn with, since every other part is left as it is{% endif %}. Nothing is written then (it exits 5), and what it spent is still spent.</p>
+</section>
+
+{% include "_rework_price.html" %}
+
+{% with ceiling_help="This regeneration's own, not the story's: its price is held to it before the first call, and a price above it is refused. A chapter is not stopped halfway, so the repairs inside it can spend past it, up to the most the price section names.", confirm_line="Regenerate " ~ ch.chapter_id ~ (", replacing the hand edits to it" if replaces_edits else "") ~ ".", start_label="Start the regeneration" %}
+{% include "_rework_confirm.html" %}
+{% endwith %}
+{% endblock %}

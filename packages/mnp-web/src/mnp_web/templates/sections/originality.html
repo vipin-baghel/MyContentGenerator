@@ -1,0 +1,46 @@
+<h2 id="section-h">Originality</h2>
+{% if body.problem %}<p class="problem">{{ body.problem }}</p>{% endif %}
+{% set o = body.report %}
+{% set a = body.audit %}
+<div class="verdict-box">
+  <p><span class="badge">{{ body.overlap[0] }}</span> {{ body.overlap[1] }}</p>
+  {% if body.recorded and a and a.overlap_type and a.overlap_type != body.recorded %}
+  <p class="meta">bundle.json records <code>{{ body.recorded }}</code>; the audit below says <code>{{ a.overlap_type }}</code>.</p>
+  {% elif body.unaudited and body.recorded %}
+  <p class="meta">bundle.json records <code>{{ body.recorded }}</code>, but that is the value it carries when no audit ran, not the audit's finding.</p>
+  {% endif %}
+</div>
+
+{% if o.statement %}
+<h3>Provenance</h3>
+<blockquote class="statement">{{ o.statement }}</blockquote>
+{% endif %}
+
+<dl class="facts wide">
+  {% set nothing = body.names_checked == 0 %}
+  {% if o.premise_guard %}<dt>Premise check</dt><dd>{% if nothing or o.premise_guard == 'not_run' %}not checked <span class="meta">— the report says {{ o.premise_guard }}, but no protected names were loaded for this run (as under <code>--no-name-gate</code>), so there was nothing to match</span>{% else %}{{ o.premise_guard }} <span class="meta">— the premise against the protected-names list, before anything was spent</span>{% endif %}</dd>{% endif %}
+  {% if o.name_gate %}
+  <dt>Name check</dt>
+  <dd>{% if (nothing or o.name_gate.result == 'not_run') and not o.name_gate.collisions %}not checked <span class="meta">— no protected names were loaded, so the blueprint's names had nothing to match</span>{% else %}{{ o.name_gate.result }}{% if o.name_gate.collisions %}: {{ o.name_gate.collisions | join(', ') }}{% endif %} <span class="meta">— the blueprint's names against the same list</span>{% endif %}</dd>
+  {% endif %}
+  {% if a %}
+  {% if a.risk %}<dt>Risk</dt><dd>{{ a.risk }}</dd>{% endif %}
+  {% if a.closest_known_work %}<dt>Closest known work</dt><dd>{{ a.closest_known_work }}</dd>{% endif %}
+  {% endif %}
+  {% if o.bible_attempts %}<dt>Blueprint attempts</dt><dd>{{ o.bible_attempts }}</dd>{% endif %}
+</dl>
+
+{% if a %}
+{% if a.verdict %}<h3>The audit's judgement</h3><p>{{ a.verdict }}</p>{% endif %}
+{% if a.specific_overlaps %}
+<h3>Overlaps it considered</h3>
+<ul>{% for item in a.specific_overlaps %}<li>{{ item }}</li>{% endfor %}</ul>
+{% endif %}
+{% elif o %}
+<p class="meta">The originality audit did not run for this story (<code>--no-originality-audit</code>), so only the name checks above apply.</p>
+{% endif %}
+
+{% if o.warnings %}
+<h3>Warnings</h3>
+<ul>{% for w in o.warnings %}<li>{{ w }}</li>{% endfor %}</ul>
+{% endif %}

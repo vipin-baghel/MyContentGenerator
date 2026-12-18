@@ -1,0 +1,4 @@
+{# What an HTMX save of a chapter's title and cliffhanger answers with: its
+   heading, and — when the file changed — the status block out of band. #}
+{% include "_edit_chapter.html" %}
+{% if status %}{% include "_edit_status.html" %}{% endif %}

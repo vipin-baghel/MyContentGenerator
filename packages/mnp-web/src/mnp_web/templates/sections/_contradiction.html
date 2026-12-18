@@ -1,0 +1,14 @@
+{# One unresolved contradiction. `c_here`: its chapter is in this bundle, whose
+   transcript it links to. Otherwise `c_part` is the part that holds the chapter,
+   or none when no part does (a chapter cut since), which gets no link. #}
+<article class="contradiction">
+  <p class="meta">
+    {% if c.chapter and c_here %}<a href="{{ story_url(story.rel, part=part_no, section='transcript') }}#{{ c.chapter }}">{{ c.chapter }}</a>
+    {% elif c.chapter and c_part is not none %}<a href="{{ story_url(story.rel, part=c_part, section='transcript') }}#{{ c.chapter }}">{{ c.chapter }}</a> <span class="tag">Part {{ c_part }}</span>
+    {% elif c.chapter %}{{ c.chapter }}{% endif %}
+    {% if c.scene %} · scene {{ c.scene }}{% endif %}
+  </p>
+  <p><span class="label">Claim</span> {{ c.claim }}</p>
+  {% if c.conflicts_with %}<p><span class="label">Contradicts</span> {{ c.conflicts_with }}</p>{% endif %}
+  {% if c.suggested_fix %}<p><span class="label">Suggested fix</span> {{ c.suggested_fix }}</p>{% endif %}
+</article>

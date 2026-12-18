@@ -1,0 +1,41 @@
+# Protected names. PRD section 6.2.1.
+#
+# One entry per line. Blank lines and # comments ignored.
+# Optional type prefix, informational only: title: | character: | place: | artefact:
+# Entries are matched as whole normalised token sequences, never as substrings,
+# so a generic word inside a protected phrase never fires on its own.
+#
+# Normalisation before comparison: NFKD, casefold, strip diacritics, drop
+# hyphens and apostrophes, collapse whitespace. Hyphenation and spacing
+# variants of an entry match it: "Tae-mun", "Taemun" and "Tae Mun" are one
+# name, so list each name once.
+#
+# ---------------------------------------------------------------------------
+# WHAT BELONGS HERE
+#   Titles of published works, their protagonists, and signature proper nouns:
+#   unique place names, artefact names, organisation names.
+#
+# WHAT MUST NEVER BE ADDED
+#   Genre vocabulary. "hunter", "gate", "dungeon", "guild", "awakening",
+#   "system", "rank", "tower", "monarch", "raid" and similar are the furniture
+#   of the genre, not protected expression. Adding them makes the gate fire on
+#   every viable story, and a gate that always fires gets turned off.
+#
+# FALSE POSITIVES
+#   Put them in protected_names.allowlist.txt rather than deleting an entry.
+#
+# THIS FILE IS EXEMPT from the repository name-scan of acceptance criterion 21,
+# because it necessarily contains the very names that scan looks for.
+# ---------------------------------------------------------------------------
+#
+# The list ships intentionally short. It is operator-maintained and expected to
+# grow with the works you actually risk colliding with in your niche. Populate
+# it before the first real run: an empty list is a disabled gate, and
+# mnp-story refuses to start with one (PRD section 3.5).
+#
+# Format examples, replace with real entries:
+#
+#   title: Some Published Series
+#   character: Some Protagonist Name
+#   place: Some Signature Location
+#   artefact: Some Named Relic

@@ -1,0 +1,8 @@
+{# The originality fact of a bundle's header, stated as the Originality tab states it:
+   with no audit, bundle.json's value is the writer's default, not a finding. #}
+<dt>Originality</dt>
+{% if originality and originality.unaudited %}
+<dd>{{ reports.overlap(none)[0] }} <span class="meta">— the originality audit did not run; bundle.json's <code>{{ originality.recorded }}</code> is the default it records then, not a finding</span></dd>
+{% else %}
+<dd>{{ reports.overlap(bundle.manifest.gates.originality)[0] }} <span class="meta">(<code>{{ bundle.manifest.gates.originality }}</code>)</span></dd>
+{% endif %}

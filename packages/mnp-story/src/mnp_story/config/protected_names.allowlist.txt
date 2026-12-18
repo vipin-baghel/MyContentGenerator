@@ -1,0 +1,7 @@
+# Confirmed false positives for the name-collision gate. PRD section 6.2.1.
+#
+# Checked before protected_names.txt, so an entry here neutralises an
+# over-broad protected entry without deleting it. Same normalisation rules.
+#
+# Use this when a protected phrase shares tokens with ordinary genre language
+# and the gate fires on an innocent story.

@@ -1,0 +1,4 @@
+{# What an HTMX save or cut answers with: the scene's card, and — when the file
+   changed — the status block out of band. #}
+{% include "_edit_scene.html" %}
+{% if status %}{% include "_edit_status.html" %}{% endif %}

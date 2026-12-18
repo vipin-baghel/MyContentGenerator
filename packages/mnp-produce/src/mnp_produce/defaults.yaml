@@ -1,0 +1,197 @@
+# mnp-produce defaults (PRD 3.3, 3.4). A `--config` file overrides any key
+# here; a flag overrides the file. Secrets never live here: keys come from the
+# environment or `.env` (PRD 3.1).
+
+tts:
+  provider: elevenlabs                   # elevenlabs | kokoro (local, free)
+  send_context: true                     # previous_text / next_text (PRD 7.1)
+  lead_in_ms: 120
+  tail_out_ms: 350
+  elevenlabs:
+    model_id: eleven_multilingual_v2
+    voice_settings: { stability: 0.5, similarity_boost: 0.75, style: 0.0,
+                      use_speaker_boost: true }
+    output_format: mp3_44100_128
+    usd_per_1k_chars: 0.20               # estimate only; the plan decides the bill
+  kokoro:
+    voice: af_heart                      # a Kokoro voice id (mnp-produce voices --tts-provider kokoro)
+    speed: 1.0
+    lang: en-us                          # en-us | en-gb | …, as espeak-ng names it
+    model_dir: ""                        # empty = $MNP_LOCAL_AI_DIR/kokoro, else the user cache
+
+image:
+  provider: placeholder                  # placeholder (free titled cards) | replicate |
+                                         # fal | comfyui (local); the web's Settings sets it
+  model: sd_xl_base_1.0                  # recorded with each draw; each provider's block
+                                         # below names the model it really calls
+  width: 1344                            # SDXL-native 16:9
+  height: 768
+  steps: 30
+  cfg_scale: 6.5
+  seed_salt: ""                          # change to reroll a whole bundle (PRD 8.7)
+  scenes_per_image: 1                    # >1 holds one image across N scenes (PRD 8.7)
+  style_suffix: >-
+    korean manhwa style, webtoon panel art, sharp cel shading,
+    dramatic rim lighting, high detail line art, bold ink outlines,
+    desaturated cool palette, cinematic composition, 16:9
+  # The default describes the style rather than naming a commercial title as a
+  # style trigger. Naming a published work here is possible but is the
+  # operator's decision and their risk (PRD 6.2.1).
+  negative_prompt: >-
+    text, watermark, signature, speech bubble, panel border, logo,
+    lowres, blurry, jpeg artifacts, extra limbs, deformed hands,
+    bad anatomy, western comic style, 3d render, photorealistic
+  replicate:                             # REPLICATE_API_TOKEN; billed per GPU second
+    # SDXL for every sheet and every scene with no conditioned cast.
+    text_model: stability-ai/sdxl:7762fd07cf82c948538e41f63f77d685e02b063e37e496e96eefd46c929f9bdc
+    # SDXL + IP-Adapter Plus Face: one reference, drawn square, cropped to 16:9.
+    reference_model: lucataco/ip_adapter-sdxl-face:226c6bf67a75a129b0f978e518fed33e1fb13956e15761c1ac53c9d2f898c9af
+    scheduler: K_EULER                   # DDIM | DPMSolverMultistep | K_EULER | …
+    usd_per_second: 0.000975             # Nvidia L40S; each prediction's predict_time
+    estimate_text_s: 4                   # the model pages' figures; estimate only
+    estimate_reference_s: 24
+    poll_s: 2
+    timeout_s: 600
+  fal:                                   # FAL_KEY; billed per image
+    text_endpoint: fal-ai/flux-pro/kontext/text-to-image
+    reference_endpoint: fal-ai/flux-pro/kontext
+    multi_reference_endpoint: fal-ai/flux-pro/kontext/max/multi
+    guidance_scale: 3.5
+    safety_tolerance: "2"                # 1 strictest .. 6
+    usd_per_image: 0.04                  # fal's list prices, booked per image
+    usd_per_multi_image: 0.08
+    poll_s: 2
+    timeout_s: 600
+  comfyui:                               # your own ComfyUI server; free
+    base_url: http://127.0.0.1:8188
+    # A file in ComfyUI's models/checkpoints: by default the SD1.5 anime model
+    # `mnp-produce comfyui-install` downloads (Counterfeit-V3.0, CreativeML
+    # OpenRAIL-M). Animagine XL 4.0 Opt (SDXL) drew better portraits but lost the
+    # scenes' action in a live test; see USAGE for switching to it.
+    checkpoint: Counterfeit-V3.0_fix_fp16.safetensors
+    install_dir: ""                      # empty = $MNP_LOCAL_AI_DIR/comfyui, else the user cache
+    autostart: true                      # start that install when needed, stop after
+    sampler: dpmpp_2m
+    scheduler: karras
+    ipadapter_preset: PLUS FACE (portraits)   # needs ComfyUI_IPAdapter_plus
+    ipadapter_weight_type: linear
+    ipadapter_start_at: 0.3              # the first 30% of steps compose from the prompt
+    ipadapter_end_at: 1.0
+    max_pixels: 458752                   # 896x512 at 16:9: SD1.5 on a 4 GB GPU
+    # The checkpoint's own conventions, added to every prompt it draws (its
+    # quality tags, its negative prompt). None for this one; Animagine's card
+    # asks for "masterpiece, high score, great score, absurdres".
+    positive_suffix: ""
+    negative_suffix: ""
+    poll_s: 1
+    timeout_s: 900
+
+characters:
+  enabled: true
+  views:                                 # tier caps live story-side (PRD 8.2)
+    principal: [bust, body]
+    recurring: [bust]
+    minor: []
+  reference_mode: ip_adapter             # ip_adapter | seed_lock | prompt_only
+  sheet:
+    width: 1024
+    height: 1024
+    steps: 45
+    cfg_scale: 7.0
+    # A sheet's style, in place of image.style_suffix and the story's setting:
+    # a plain-background character design, so scenes inherit the look only.
+    style: >-
+      korean manhwa style, webtoon character design, clean line art,
+      flat cel shading, even studio lighting
+  conditioning:
+    ip_adapter_model: ip-adapter-plus-face_sdxl
+    weight: 0.55
+    weight_multi_character: 0.40
+    max_refs_per_scene: 2
+  qa:
+    enabled: true
+    min_similarity: 0.78
+    max_retries: 2
+    sample_rate: 1.0                     # <1.0 scores a random subset (PRD 8.6)
+    max_retry_share: 0.15                # run-wide retry ceiling
+    on_fail: warn                        # warn | placeholder | fail
+
+video:
+  width: 1920
+  height: 1080
+  fps: 30
+  codec: libx264
+  preset: medium
+  crf: 21
+  pixel_format: yuv420p
+  audio_codec: aac
+  audio_bitrate: 192k
+  audio_sample_rate: 48000
+
+chapters:
+  emit_standalone: true
+  merge: true
+  title_cards: true
+  title_card_s: 3.5
+  cleanup_scene_clips: true              # delete 05_work scene MP4s per chapter
+  burn_subs: false                       # --burn-subs: captions in the picture (re-encodes)
+  subtitle_font_size: 18
+
+kenburns:
+  mode: alternate                        # in | out | alternate | random
+  zoom_end: 1.18
+  climax_zoom_multiplier: 1.25           # capped at 1.6
+  supersample_width: 5760
+  drift_px: 40
+
+transitions:
+  type: crossfade                        # none | crossfade
+  duration_s: 0.4
+
+audio:
+  loudness_target_lufs: -14.0
+  true_peak_dbtp: -1.5
+  loudness_range: 11.0
+
+motion:                                  # AI motion clips (image-to-video); paid, off
+  enabled: false                         # --motion
+  provider: fal                          # FAL_KEY
+  # LTX Video 0.9.8 13B distilled: $0.02 a second at 24 fps, about a minute a clip.
+  endpoint: fal-ai/ltxv-13b-098-distilled/image-to-video
+  image_field: image_url                 # start_image_url for alibaba/wan-3.0/image-to-video
+  inputs:                                # sent as they are: the endpoint's own names
+    resolution: 720p
+    aspect_ratio: "16:9"
+    num_frames: 121                      # 121 / 24 fps: about 5 s
+    frame_rate: 24
+  prompt_suffix: >-
+    subtle natural motion, gentle camera drift, keep the illustration style
+  select: [climax]                       # climax | opener
+  per_chapter: 1
+  max_clips: 0                           # 0: no cap
+  usd_per_clip: 0.10                     # booked per clip: 5 s at $0.02
+  clip_s: 5.0
+  poll_s: 3
+  timeout_s: 900
+
+project:
+  project_root: projects
+  slug_max_len: 40
+
+cost:
+  max_usd: 0.0                           # 0 = unlimited; --max-cost overrides
+  confirm_above_usd: 5.0
+
+retry:
+  max_attempts: 5
+  initial_wait_s: 2
+  max_wait_s: 60
+  multiplier: 2
+  jitter_s: 1
+
+concurrency:
+  tts_workers: 4
+  character_workers: 2
+  image_workers: 4
+  render_workers: 4
+  qa_workers: 1

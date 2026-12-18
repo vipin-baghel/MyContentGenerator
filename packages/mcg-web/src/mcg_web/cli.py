@@ -28,11 +28,12 @@ def main(argv: list[str] | None = None) -> int:
 
     import uvicorn
 
-    from mcg_web.app import Settings, create_app
+    from mcg_web.app import Settings
+    from mcg_web.studio import create_studio
 
     load_env()
     settings = Settings(Path(args.batches_root), Path(args.workspace))
-    app = create_app(settings)
+    app = create_studio(settings, port=args.port)
     print(
         f"MyContentGenerator: http://127.0.0.1:{args.port}  (batches: {settings.batches_root})"
     )

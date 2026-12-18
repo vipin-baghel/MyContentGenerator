@@ -4,17 +4,18 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}MyContentGenerator{% endblock %}</title>
-  <link rel="stylesheet" href="/static/style.css">
-  <script src="/static/app.js" defer></script>
+  <link rel="stylesheet" href="{{ prefix }}/static/style.css">
+  <script src="{{ prefix }}/static/app.js" defer></script>
 </head>
 <body>
   <header class="top">
     <a class="brand" href="/">MyContentGenerator</a>
     <nav>
-      <a href="/">Library</a>
-      <a href="/new">New batch</a>
-      <a href="/jobs">Runs{% if running %} <span class="pill live">{{ running|length }} running</span>{% endif %}</a>
-      <a href="/settings">Settings</a>
+      {% if prefix %}<a href="/manhua/">Manhua</a>{% endif %}
+      <a href="{{ prefix }}/">Library</a>
+      <a href="{{ prefix }}/new">New batch</a>
+      <a href="{{ prefix }}/jobs">Runs{% if running %} <span class="pill live">{{ running|length }} running</span>{% endif %}</a>
+      <a href="{{ prefix }}/settings">Settings</a>
     </nav>
   </header>
   <main>

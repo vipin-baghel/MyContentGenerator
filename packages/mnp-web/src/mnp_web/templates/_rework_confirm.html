@@ -1,0 +1,22 @@
+{# The confirmation of a regeneration or an audit: the ceiling, which this
+   server requires, and the one tick that becomes `--yes`. `ceiling_help` and
+   `confirm_line` are set by the page that includes it. #}
+<form class="panel confirm" method="post" action="/review/{{ review.token }}" aria-labelledby="confirm-h">
+  <h2 id="confirm-h">Confirm</h2>
+  <div class="field">
+    <label for="max-cost">Ceiling, in US dollars <code>--max-cost</code>{% if settings.require_max_cost %} <span class="req">required</span>{% endif %}</label>
+    <input id="max-cost" name="max_cost" type="number" step="0.01" min="0.01" value="{{ '%.2f' | format(review.ceiling) if review.ceiling is not none else '' }}"{% if settings.require_max_cost %} required{% endif %}>
+    <p class="help">{{ ceiling_help }}
+      {% if review.policy.suggested_max_cost is not none %}Suggested: {{ review.policy.suggested_max_cost | usd }} — the {{ estimate.confirmation_uses or 'high' }} estimate plus {{ (review.policy.max_cost_margin * 100) | round | int }}%. {% endif %}
+      {% if settings.require_max_cost %}This server requires one on every run: with the tab closed, nobody is watching the spend. {% endif %}
+      Change it and the page is shown again with the new figure before anything starts.</p>
+  </div>
+  <label class="check confirm-line"><input type="checkbox" name="confirm" value="yes" required>
+    {{ confirm_line }}{% if review.ceiling is not none %} With a ceiling of <strong>{{ review.ceiling | usd }}</strong>{% endif %}{% if review.usd is not none %}, priced at {{ review.usd | usd }}{% endif %}.
+  </label>
+  <div class="actions">
+    <button type="submit" class="primary danger">{{ start_label }}</button>
+    <a href="{{ back[0] }}">{{ back[1] }}</a>
+  </div>
+  <p class="help">This page can start one run. Reloading it, pressing Back, or clicking twice leads to the same run, never a second.</p>
+</form>

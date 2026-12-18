@@ -21,6 +21,7 @@ import yaml
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
 
 from mcg_core.infra.errors import ConfigError
+from mcg_core.model_root import saved_root
 
 #: Searched in the working directory when no `--config` is given.
 DEFAULT_CONFIG_FILE = Path("config") / "mcg.yaml"
@@ -242,9 +243,13 @@ def load_config(path: str | Path | None = None, *, cwd: Path | None = None) -> C
     """The config at `path`, else `config/mcg.yaml` if present, else defaults."""
     if path is None:
         candidate = (cwd or Path.cwd()) / DEFAULT_CONFIG_FILE
-        if not candidate.is_file():
-            return Config()
-        path = candidate
+        config = load_config(candidate) if candidate.is_file() else Config()
+        root = saved_root(cwd)
+        if root:
+            config.paths.local_ai_dir = str(root)
+            config.paths.comfyui_dir = ""
+            config.paths.kokoro_dir = ""
+        return config
     path = Path(path)
     if not path.is_file():
         raise ConfigError(f"config file not found: {path}")

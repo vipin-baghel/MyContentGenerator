@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+{% block title %}Delete {{ name }}{% endblock %}
+{% block content %}
+{# A deletion cannot be undone: what goes, and the folder name typed. For a
+   story in the Library (`archived_entry` empty) or one in the archive. #}
+{% set title = story.title if story and story.title else name %}
+<div class="page-head">
+  <div>
+    <h1>Delete “{{ title }}”?</h1>
+    <p class="lede">{% if archived_entry %}From the archive: <code>{{ archive_dir | default('.archive') }}/{{ name }}</code>{% else %}<code>{{ story.rel if story else name }}</code> under <code>{{ settings.stories_root if settings else 'the stories root' }}</code>{% endif %}</p>
+  </div>
+</div>
+
+{% if error %}<div class="banner warn" role="alert"><p>{{ error }}</p></div>{% endif %}
+
+<section class="panel" aria-labelledby="goes-h">
+  <h2 id="goes-h">What is deleted</h2>
+  <dl class="facts">
+    {% if story %}
+    <dt>Story</dt><dd>{{ story.kind_label }}{% if story.verdict %} · <span class="badge {{ story.verdict | verdict_class }}">{{ story.verdict | verdict_title }}</span>{% endif %}</dd>
+    {% if story.premise %}<dt>Premise</dt><dd>{{ story.premise }}</dd>{% endif %}
+    {% if story.kind == 'multipart' %}<dt>Parts</dt><dd>{{ story.parts_written }} of {{ story.parts_total }} written</dd>{% endif %}
+    {% if story.chapters %}<dt>Written</dt><dd>{{ plural(story.chapters, 'chapter') }}{% if story.words %}, {{ story.words | number }} words{% endif %}</dd>{% endif %}
+    {% if story.spend %}<dt>Spent on it</dt><dd>{{ story.spend.total_usd | usd }} over {{ plural(story.spend.calls, 'call') }}</dd>{% endif %}
+    {% endif %}
+    <dt>Files</dt><dd>{{ plural(contents.files, 'file') }}, {{ contents.size }} — every file in the folder, the bundles{% if story and story.has_checkpoint %}, the checkpoint (whatever it holds can no longer be resumed){% endif %} and any copies the Edit screen kept</dd>
+  </dl>
+  <p class="warn-text">This cannot be undone: mnp-web keeps no copy, and what was paid for it is not refunded.{% if not archived_entry %} To take it out of the Library and keep it, archive it instead — Restore puts it back exactly as it was.{% endif %}</p>
+</section>
+
+{% if active %}
+<div class="banner warn" role="alert"><p>Run <a href="/runs/{{ active.run_id }}"><code>{{ active.run_id }}</code></a> is {{ active.status }} on this story, so it cannot be deleted now. Stop the run, or wait for it to finish.</p></div>
+{% elif linked %}
+<div class="banner warn" role="alert"><p>This folder holds a link (<code>{{ linked }}</code>), so it is not deleted from here: removing through a link could reach outside the stories root. Remove the link by hand first.</p></div>
+{% else %}
+<section class="panel" aria-labelledby="confirm-h">
+  <h2 id="confirm-h">Confirm</h2>
+  <form method="post" action="{{ action }}" class="confirm-delete">
+    {% if archived_entry %}<input type="hidden" name="entry" value="{{ archived_entry }}">{% endif %}
+    <label for="confirm-name">Type the folder name, <code>{{ name }}</code>, to delete it</label>
+    <input type="text" id="confirm-name" name="confirm_name" autocomplete="off" spellcheck="false" required>
+    <div class="actions">
+      <button type="submit" class="primary danger">Delete permanently</button>
+      {% if archived_entry %}
+      <a class="button" href="/archive">Cancel</a>
+      {% else %}
+      <a class="button" href="{{ library_url | default('/') }}">Cancel</a>
+      {% endif %}
+    </div>
+  </form>
+  {% if not archived_entry and story %}
+  <form method="post" action="{{ archive_url(story.rel) }}" class="archive-instead">
+    <p>Or <button type="submit" class="secondary">Archive it instead</button></p>
+  </form>
+  {% endif %}
+</section>
+{% endif %}
+{% endblock %}

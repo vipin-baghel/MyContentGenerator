@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block title %}{{ piece.piece_id }} · MyContentGenerator{% endblock %}
 {% block content %}
-<p class="crumbs"><a href="/batch/{{ view.name }}">← {{ view.name }}</a></p>
+<p class="crumbs"><a href="{{ prefix }}/batch/{{ view.name }}">← {{ view.name }}</a></p>
 <div class="head-row">
   <div>
     <h1>{{ piece.piece_id }}</h1>
@@ -12,14 +12,14 @@
       {% if pv.exported %}<span class="pill stage-done">exported</span>{% endif %}
     </div>
   </div>
-  <form method="post" action="/batch/{{ view.name }}/piece/{{ piece.piece_id }}/produce">
+  <form method="post" action="{{ prefix }}/batch/{{ view.name }}/piece/{{ piece.piece_id }}/produce">
     <button class="button primary" type="submit" {% if active %}disabled{% endif %}>Produce this piece</button>
   </form>
 </div>
 
 {% for job in active %}
-<div class="running-banner" data-follow="{{ job.id }}">
-  <div><strong>{{ job.label }}</strong> is running… <a href="/jobs/{{ job.id }}">open the run</a></div>
+<div class="running-banner" data-root="{{ prefix }}" data-follow="{{ job.id }}">
+  <div><strong>{{ job.label }}</strong> is running… <a href="{{ prefix }}/jobs/{{ job.id }}">open the run</a></div>
   <pre class="log small" data-log></pre>
 </div>
 {% endfor %}
@@ -38,7 +38,7 @@
     <h2>Post <span class="hint">({{ piece.post.kind }}, {{ piece.post.size[0] }}×{{ piece.post.size[1] }})</span></h2>
     {% if pv.post_slides %}
     <div class="slides">
-      {% for s in pv.post_slides %}<a href="/media/{{ view.name }}/{{ s }}" target="_blank"><img src="/media/{{ view.name }}/{{ s }}" alt="slide {{ loop.index }}"></a>{% endfor %}
+      {% for s in pv.post_slides %}<a href="{{ prefix }}/media/{{ view.name }}/{{ s }}" target="_blank"><img src="{{ prefix }}/media/{{ view.name }}/{{ s }}" alt="slide {{ loop.index }}"></a>{% endfor %}
     </div>
     {% else %}<p class="empty">Not produced yet.</p>{% endif %}
     {% if captions.post %}
@@ -54,10 +54,10 @@
     {% if pv.reel %}
     <div class="reel-wrap">
       <div class="phone" data-safe>
-        <video src="/media/{{ view.name }}/{{ pv.reel }}" controls playsinline preload="metadata"></video>
+        <video src="{{ prefix }}/media/{{ view.name }}/{{ pv.reel }}" controls playsinline preload="metadata"></video>
         <div class="safe top"></div><div class="safe bottom"></div><div class="safe right"></div>
       </div>
-      {% if pv.cover %}<div><div class="hint">Cover</div><img class="cover" src="/media/{{ view.name }}/{{ pv.cover }}" alt="cover"></div>{% endif %}
+      {% if pv.cover %}<div><div class="hint">Cover</div><img class="cover" src="{{ prefix }}/media/{{ view.name }}/{{ pv.cover }}" alt="cover"></div>{% endif %}
     </div>
     <label class="check small"><input type="checkbox" data-toggle-safe> show Instagram's UI zones</label>
     {% else %}<p class="empty">Not produced yet.</p>{% endif %}
@@ -67,7 +67,7 @@
       <button class="button small" type="button" data-copy>Copy caption</button>
     </div>
     {% endif %}
-    <form method="post" action="/batch/{{ view.name }}/piece/{{ piece.piece_id }}/regen" class="row">
+    <form method="post" action="{{ prefix }}/batch/{{ view.name }}/piece/{{ piece.piece_id }}/regen" class="row">
       <label>Re-voice with
         <select name="voice">
           {% for v in voices %}<option value="{{ v }}" {% if v == piece.reel.voice %}selected{% endif %}>{{ v }}</option>{% endfor %}
@@ -81,8 +81,8 @@
     <h2>Images</h2>
     <div class="grid slots">
       {% for slot, rel in pv.image_slots.items() %}
-      <form class="card slot" method="post" action="/batch/{{ view.name }}/piece/{{ piece.piece_id }}/regen">
-        <img src="/media/{{ view.name }}/{{ rel }}" alt="{{ slot }}">
+      <form class="card slot" method="post" action="{{ prefix }}/batch/{{ view.name }}/piece/{{ piece.piece_id }}/regen">
+        <img src="{{ prefix }}/media/{{ view.name }}/{{ rel }}" alt="{{ slot }}">
         <div class="card-body">
           <div class="small"><strong>{{ slot }}</strong></div>
           <input type="hidden" name="slot" value="{{ slot }}">
@@ -96,7 +96,7 @@
   </div>
 
   {# ---------------- words ---------------- #}
-  <form class="words-col stack" method="post" action="/batch/{{ view.name }}/piece/{{ piece.piece_id }}/save">
+  <form class="words-col stack" method="post" action="{{ prefix }}/batch/{{ view.name }}/piece/{{ piece.piece_id }}/save">
     <h2>Words</h2>
     <p class="hint">Edit anything but the quote, save, then produce again. The gates re-run on save.</p>
     {% if piece.post %}

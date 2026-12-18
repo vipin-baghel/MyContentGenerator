@@ -1,9 +1,6 @@
 # Using MyContentGenerator
 
-Make Instagram posts and reels from motivational quotes, on this machine.
-Words come from Codex, Claude Code or Antigravity (billed to your login). Images
-come from ComfyUI and the voice from Kokoro, both at `C:\AI`. Video is made
-with FFmpeg.
+One local server hosts Instagram and Manhua. Start at the chooser and switch workflows using the brand link. Each library and run history is independent.
 
 ## One-time setup
 
@@ -17,8 +14,8 @@ if (Test-Path .runtime\python313\python.exe) {
     py -3.13 -m venv .venv
 }
 . .\.venv\Scripts\Activate.ps1
-.venv\Scripts\python.exe -m pip install -e packages/mcg-core -e packages/mcg-content -e packages/mcg-produce -e packages/mcg-web
-.venv\Scripts\mcg-produce.exe doctor        # checks C:\AI, ComfyUI, Kokoro, FFmpeg, fonts
+.venv\Scripts\python.exe -m pip install -r requirements.txt
+.venv\Scripts\mcg-produce.exe doctor        # checks the model folder, ComfyUI, Kokoro, FFmpeg, fonts
 .venv\Scripts\mcg-content.exe providers     # checks the codex, claude and agy CLIs
 ```
 
@@ -34,9 +31,28 @@ python -V
 mcg-web serve
 ```
 
-Open [the library](http://127.0.0.1:8090). Use a second activated terminal for CLI commands while the server runs. Press Ctrl+C in the server terminal to stop it.
+Open [the chooser](http://127.0.0.1:8090). Use a second activated terminal for CLI commands while the server runs. Press Ctrl+C in the server terminal to stop it.
 
-**New batch** has two tabs:
+## Manhua workflow
+
+1. Select **Manhua** on the [chooser](http://127.0.0.1:8090/). The [story library](http://127.0.0.1:8090/manhua/) starts empty on a new setup.
+2. For a fresh clone, supply your private protected-name list in `config/protected_names.local.txt`, one name per line. The list stays outside Git. The local migration retained this file. Check writer availability with `mnp-story providers --json`.
+3. Select **New story**, enter a premise and choose a writer. Start with an outline if you want to review the direction before generating chapters. Review the estimate and confirm only when ready. Codex uses your CLI login. Its estimates use fallback figures and are not a provider invoice.
+4. Follow **Runs**. Open a story to inspect chapters, edit scenes and validate. **Presets** stores reusable writing settings.
+5. In [Manhua Settings](http://127.0.0.1:8090/settings), select narration and image providers. For local production use Kokoro and ComfyUI. The default Manhua checkpoint corresponds to the `counterfeit` download under [Local models](http://127.0.0.1:8090/instagram/settings). Placeholder cards are also available. Check for paid services before confirming production.
+6. Open **Produce**, select a validated story, review the output and cost, then confirm. The unified server prevents concurrent media jobs across workspaces. Independent CLI processes are outside that guard.
+
+Preview a story plan from PowerShell without generating a story or calling a writer.
+
+```powershell
+mnp-story generate --premise "A mapmaker charts the dreams of a city." --provider codex_cli --dry-run --json
+```
+
+Stories live under `stories/`, media projects under `projects/` and local Manhua settings, presets and run logs under `.mnp-web/`. Back up these folders and the private name list separately. Until you save a model folder, the unified server uses the Instagram AI root for Manhua unless `MNP_LOCAL_AI_DIR` overrides it. Configure optional provider credentials locally. The migration does not copy old credentials, stories or output files.
+
+## Instagram workflow
+
+Choose [Instagram](http://127.0.0.1:8090/instagram/). **New batch** has two tabs:
 your own quotes, or suggestions for a theme. On a suggested batch you tick
 candidates (and can reword them) and lock them. Then **Plan** and **Produce**.
 On each piece's page you can play the reel (with Instagram's UI zones
@@ -65,9 +81,11 @@ llm:
 
 ## Local models
 
+The **4 GB VRAM** label refers to the bundled Instagram workflows tested on an RTX 3050 Laptop. Kokoro runs on the CPU. Disk sizes in the table below do not predict GPU memory use. Expand **Compare image models for GPUs above 4 GB** for optional workflows, published peak memory figures and links to the benchmark configurations. These alternatives require separate integration.
+
 1. Install ComfyUI Portable separately for generated images. The default root is `C:\AI\comfyui\ComfyUI_windows_portable`. Check for `python_embeded\python.exe`, `ComfyUI\main.py` and `ComfyUI\custom_nodes\websocket_image_save.py`. Keep its embedded Python separate from the project's environment.
-2. Open [Settings](http://127.0.0.1:8090/settings) → **Local models**. Choose the workflow configured in `comfyui.workflow`. Download each missing file in that group, one at a time. Add both Kokoro files for narration.
-3. Follow progress under **Runs**. Return to Settings and click **Check again**. Run `mcg-produce doctor` for installation, workflow, voice, font and FFmpeg checks.
+2. Open [Settings](http://127.0.0.1:8090/instagram/settings) → **Local models**. Each group appears once. Download each missing component in the group. Instagram uses `comfyui.workflow` and includes Kokoro when `content.formats` contains `reel`. Manhua adds matching shared files for local ComfyUI and Kokoro when those providers are selected. Placeholder images require no checkpoint. After changing providers, use **Check again**.
+3. Watch the percentage and transferred size beside the file. After verification, **Installed**, the installed file count and machine checks update automatically. Reopening Settings reconnects to an active download. If a download fails, read the error and choose **Retry**. The **Runs** page still holds the full log. Run `mcg-produce doctor` for installation, workflow, voice, font and FFmpeg checks.
 
 | Group | Download keys | Approximate total |
 | --- | --- | --- |
@@ -75,9 +93,16 @@ llm:
 | `sd15` (alternative) | `counterfeit` | 2.13 GB |
 | `kokoro` | `kokoro`, `voices` | 354 MB |
 
-Image weights go under `ComfyUI\models` inside the portable installation. Voice files go to `C:\AI\kokoro`. For another location set `paths.local_ai_dir`, or set `paths.comfyui_dir` and `paths.kokoro_dir` individually before downloading.
+The **Model download folder** field at the top of [Local models](http://127.0.0.1:8090/instagram/settings) accepts an absolute local folder such as `D:\AI Models`. Choose the parent folder that holds both tools. Click **Save folder** before downloading. The app creates the folder if needed and checks the new location immediately. Wait for any production or installation jobs to finish before changing it.
 
-The CLI offers the same inventory and downloads. Run a download command only for a missing key.
+| Files | Location under the saved folder |
+| --- | --- |
+| ComfyUI image weights | `comfyui\ComfyUI_windows_portable\ComfyUI\models\` |
+| Kokoro model and voices | `kokoro\` |
+
+Existing files are never moved. Choose the original parent again to reuse them. If you already have ComfyUI running, restart it from the matching installation before generating. The preference is saved locally in `.mcg/model-root.txt`. It takes precedence over environment and per-tool paths for the unified app and default CLI runs from this project. An explicit Instagram `--config` file uses its own paths.
+
+The CLI lists the full catalog, including inactive alternatives. Its `required` flag reflects Instagram defaults only. Run a download command only for a missing key.
 
 ```powershell
 mcg-produce models | ConvertFrom-Json | Format-Table key, group, state, path

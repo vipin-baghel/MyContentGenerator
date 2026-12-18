@@ -1,0 +1,102 @@
+{% extends "base.html" %}
+{% block title %}Produce{% endblock %}
+{% block content %}
+<h1>Produce</h1>
+<p class="lede">Narrate, illustrate and render a validated bundle into chapter videos and one merged file. Each production is reviewed first — its checks, price, time and disk, from <code>mnp-produce</code>'s own free pre-flight — and starts only once you confirm it.</p>
+<p class="banner warn-box" role="status"><strong>Placeholder art.</strong> No real image provider is built yet, so every scene is drawn as a titled card with the characters' reference sheets on it. Narration, timing, captions, chapter markers and the video itself are real.</p>
+
+<section class="panel compact" aria-labelledby="programs-h">
+  <h2 id="programs-h">The programs</h2>
+  <dl class="facts">
+    <dt>mnp-produce</dt>
+    <dd>{% if produce_program %}<span class="ok">installed</span> — narration by {% if narration_active %}<code>{{ narration_active }}</code>{% else %}mnp-produce's default provider{% endif %}, images by {% if images_active %}<code>{{ images_active }}</code>{% else %}mnp-produce's default provider{% endif %} (<a href="/settings">change</a>){% else %}<span class="warn">not installed</span> — install it beside this server to produce from here: <code>pip install -e "packages/mnp-produce[kokoro]"</code>.{% endif %}</dd>
+    <dt>mnp-story</dt>
+    <dd>{% if story_program %}<span class="ok">installed</span> — a bundle that is not ready because it needs validating can be validated from its Edit screen.{% else %}<span class="warn">not installed</span> — this page does not need it, but validating a bundle does: run <code>mnp-story validate</code> where it is installed.{% endif %}</dd>
+  </dl>
+</section>
+
+<section aria-labelledby="ready-h">
+  <h2 id="ready-h">Ready to produce ({{ ready | length }})</h2>
+  <p class="meta">What <code>mnp-produce run --story &lt;bundle&gt;</code> will take (PRD 11.3): a bundle whose contract reads, whose stamp still describes it — decided by content, the check mnp-produce refuses on — and whose verdict in <code>bundle.json</code> is pass or pass with warnings. Each part of a story in parts is its own bundle, and its own video.</p>
+  {% if not ready and not not_ready %}
+  <p class="panel">There is no story under <code>{{ settings.stories_root }}</code> yet, so there is nothing to produce. <a href="/new">Start one</a>.</p>
+  {% elif not ready %}
+  <p class="panel">No bundle is ready to produce yet; why each is not is listed below.</p>
+  {% else %}
+  <div class="table-wrap">
+  <table class="stories">
+    <thead>
+      <tr>
+        <th scope="col">Bundle</th>
+        <th scope="col">Verdict</th>
+        <th scope="col">Running time</th>
+        <th scope="col" class="num">Chapters</th>
+        <th scope="col" class="num">Scenes</th>
+        <th scope="col">Validated</th>
+        <th scope="col"><span class="visually-hidden">Produce</span></th>
+      </tr>
+    </thead>
+    <tbody>
+    {% for c in ready %}
+      <tr>
+        <td class="story-cell">
+          <a class="story-link" href="{{ story_url(c.story.rel, part=c.part) }}">{{ c.title }}</a>
+          <div class="meta">{% if c.part %}Part {{ c.part }} of {{ c.parts }} · {% endif %}<code>{{ c.rel }}</code></div>
+          {% for note in c.notes %}<p class="note">{{ note }}</p>{% endfor %}
+        </td>
+        <td><span class="badge {{ c.verdict | verdict_class }}">{{ c.verdict | verdict_title }}</span></td>
+        <td>{{ c.plan.estimated_final_s | duration }}<div class="meta">target {{ c.plan.target_duration_s | duration }}</div></td>
+        <td class="num">{{ c.plan.chapter_count | number }}</td>
+        <td class="num">{{ c.plan.total_scenes | number }}</td>
+        <td class="dates">{{ c.validated_at | when }}</td>
+        <td class="row-actions">{% if produce_program %}<a class="button primary" href="/produce/review?story={{ c.rel | urlencode }}">Review production…</a>{% endif %}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% endif %}
+</section>
+
+<section aria-labelledby="not-ready-h">
+  <h2 id="not-ready-h">Not ready ({{ not_ready | length }})</h2>
+  {% if not not_ready and ready %}
+  <p class="panel">Every story under <code>{{ settings.stories_root }}</code> is ready.</p>
+  {% elif not not_ready %}
+  <p class="panel">Nothing to list.</p>
+  {% else %}
+  <div class="table-wrap">
+  <table class="stories">
+    <thead>
+      <tr>
+        <th scope="col">Story</th>
+        <th scope="col">Verdict</th>
+        <th scope="col">Why not</th>
+      </tr>
+    </thead>
+    <tbody>
+    {% for c in not_ready %}
+      <tr>
+        <td class="story-cell">
+          {% if c.story.linked_out %}<strong>{{ c.title }}</strong>{% else %}<a class="story-link" href="{{ story_url(c.story.rel, part=c.part) }}">{{ c.title }}</a>{% endif %}
+          <div class="meta">{% if c.part %}Part {{ c.part }} of {{ c.parts }} · {% endif %}<code>{{ c.rel }}</code></div>
+        </td>
+        <td>{% if c.verdict %}<span class="badge {{ c.verdict | verdict_class }}">{{ c.verdict | verdict_title }}</span>{% else %}<span class="badge v-none">None</span>{% endif %}</td>
+        <td>
+          <p class="note">{{ c.why }}</p>
+          {% if c.detail %}<p class="note meta">{{ c.detail }}</p>{% endif %}
+          {% for note in c.notes %}<p class="note">{{ note }}</p>{% endfor %}
+          {% if c.remedy == 'edit' and c.bundle %}<p class="note"><a href="{{ edit_url(c.story.rel, part=c.part) }}">Open the Edit screen</a>{% if story_program %}, which validates it{% else %} — validating needs mnp-story, which is not installed here{% endif %}; or run <code>mnp-story validate {{ c.bundle.path | shell_arg }}</code>.</p>
+          {% elif c.remedy == 'upgrade' %}<p class="note">Upgrade mnp-web, mnp-story and mnp-produce together: they share the contract's reader.</p>
+          {% elif c.remedy == 'run' %}<p class="note"><a href="/runs/{{ c.run_id }}">Follow run <code>{{ c.run_id }}</code></a>; look again once it has ended.</p>
+          {% endif %}
+        </td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% endif %}
+</section>
+
+{% endblock %}

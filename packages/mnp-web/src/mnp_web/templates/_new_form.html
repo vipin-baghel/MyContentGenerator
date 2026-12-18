@@ -1,0 +1,89 @@
+{# The New story form. Swapped whole (#new-form) when the mode changes; each
+   radio has a stable id, which is how htmx puts the keyboard focus back on
+   the one just chosen after the swap rather than on the page. #}
+<form id="new-form" class="story-form story-form--split" method="post" action="/new/review">
+  {% if from_story %}
+  <div class="banner">
+    <p><strong>Buying the prose</strong> for the outline <a href="{{ story_url(from_story.rel) }}">{{ from_story.title }}</a>: its premise, duration and parts are filled in below.
+    This outline was written before <code>mnp-story outline</code> kept a checkpoint beside it, so there is nothing for <code>generate --resume</code> to continue: a full story from the same premise writes its own blueprint and arc outline — it does not reuse the one you reviewed — and then every chapter, into a new folder, so the outline you read stays as it is. Pointed at <code>{{ from_story.rel }}</code> instead, it would write its blueprint and outline over the reviewed ones.</p>
+    <input type="hidden" name="from_story" value="{{ from_story.rel }}">
+  </div>
+  {% endif %}
+  {% if resuming and form.command == 'generate' %}
+  {% set held = planned.job if planned else none %}
+  <div class="banner warn-box">
+    {% set cp = resuming.checkpoint %}
+    {% if resuming.continuation == 'prose' %}
+    <p><strong>Buying the prose</strong> of the outline <a href="{{ story_url(resuming.rel) }}">{{ resuming.title }}</a> in <code>{{ resuming.rel }}</code>. It continues the outline's checkpoint (<code>--resume</code>), into the same folder: {% if cp.holds.outline and resuming.outline_is_checkpoints %}the blueprint and arc outline you reviewed are kept and not bought again, and the chapter plans and the chapters are written from them{% elif cp.holds.outline %}the blueprint and arc outline its checkpoint holds — not the files shown in the folder — are kept and not bought again, and the chapter plans and the chapters are written from them{% elif cp.holds.blueprint and cp.outline_file('story_bible.json') == 'matches' %}the blueprint is kept and not bought again; the arc outline, which was never written{% if resuming.earlier_arc_outline %} (the one in the folder is an earlier outline run's){% endif %}, comes first, then the chapter plans and the chapters{% elif cp.holds.blueprint %}the blueprint its checkpoint holds, “{{ cp.title }}”, is kept and not bought again — not the one shown in the folder — and the arc outline, which was never written, comes first, then the chapter plans and the chapters{% else %}the outline stopped before its blueprint, so everything is bought: the blueprint, the arc outline, the chapter plans and the chapters{% endif %}.{% if resuming.parts_total > 1 %} It buys every part unless <em>Through part</em> says otherwise.{% endif %}</p>
+    {% elif resuming.continuation == 'part' %}
+    <p><strong>Buying {% if values.get('through_part') %}part {{ values.through_part }}{% else %}every part still to write{% endif %}</strong> of <a href="{{ story_url(resuming.rel) }}">{{ resuming.title }}</a> in <code>{{ resuming.rel }}</code>, {{ resuming.parts_written }} of {{ resuming.parts_total }} parts written. It continues the story's checkpoint (<code>--resume</code>{% if values.get('through_part') %} <code>--through-part {{ values.through_part }}</code>{% endif %}): the parts already written are kept exactly as they are, and only the prose it adds is bought. <em>Through part</em> sets how far; left empty, every part left.</p>
+    {% else %}
+    <p><strong>Resuming</strong> the unfinished run in <a href="{{ story_url(resuming.rel) }}"><code>{{ resuming.rel }}</code></a>: {{ cp.whose }} checkpoint, holding {{ cp.holds_words }}{% if resuming.checkpoint_saved %}, last saved {{ resuming.checkpoint_saved | when }}{% endif %}. It continues after what its checkpoint holds (<code>--resume</code>), into the same folder{% if cp.chapters_left is not none %}, and writes {{ plural(cp.chapters_left, 'chapter') }} more{% endif %}.{% if resuming.resume_through_part %} It stops at the end of part {{ resuming.resume_through_part }}, where the run it continues was agreed to stop — raise <em>Through part</em> to buy more in the same run.{% endif %}</p>
+    {% endif %}
+    <p>The premise, running time, parts, chapter length, words a minute, arc range and model are filled in from the checkpoint itself (<code>mnp-story show --what checkpoint</code>): exactly the settings its run was started with, wherever it was started.{% if held %} Everything else is from <a href="/runs/{{ held.run_id }}">run <code>{{ held.run_id }}</code></a> ({{ held.command }}), the last run on it here{% if planned.preset %}, preset <code>{{ planned.preset }}</code> included{% endif %}.{% endif %} mnp-story compares them with the checkpoint again, and refuses a continuation that differs before its first call — so a mismatch costs nothing.</p>
+    {% for note in (planned.notes if planned else []) %}<p class="warn-text">{{ note }}</p>{% endfor %}
+    <p>The review shows what the checkpoint has already spent, the price of only what is left{% if resuming.continuation in ('prose', 'part') %}, and asks for its own confirmation: it buys more than the run before it was confirmed for{% endif %}.</p>
+    <input type="hidden" name="resume_of" value="{{ resuming.rel }}">
+  </div>
+  {% endif %}
+
+  {% if problems %}
+  <div class="banner problem" role="alert">
+    <p><strong>Not started.</strong></p>
+    <ul>{% for p in problems %}<li>{{ p }}</li>{% endfor %}</ul>
+    {% if instead %}<p><code>{{ instead.rel }}</code> can be continued instead, with <code>--resume</code>: <a href="{{ instead.url }}">{{ instead.label }}</a>.</p>{% endif %}
+  </div>
+  {% endif %}
+
+  <fieldset class="mode">
+    <legend>What to buy</legend>
+    {% for value, label in modes.items() %}
+    <label class="radio"><input type="radio" id="mode-{{ value }}" name="command" value="{{ value }}"{% if value == form.command %} checked{% endif %}
+      hx-post="/new" hx-vals='{"action": "switch"}' hx-include="#new-form" hx-target="#new-form" hx-select="#new-form" hx-swap="outerHTML"> {{ label }}</label>
+    {% endfor %}
+    <p class="help">{{ mode_notes[form.command] }}</p>
+    <noscript><p><button type="submit" formaction="/new" name="action" value="switch" class="secondary">Show the options for this choice</button></p></noscript>
+  </fieldset>
+
+  {% if form.backend %}
+  {# The backend: pre-selected from the run continued, else the preset, else
+     the CLI default (`routes.new.backend_choice`), and always sent. #}
+  {% include "_backend_field.html" %}
+  {% endif %}
+
+  <div class="up-front">
+    {% for f in form.up_front %}{% include "_field.html" %}{% endfor %}
+  </div>
+
+  {% set advanced_count = form.groups | map(attribute='fields') | map('length') | sum %}
+  <details class="advanced"{% if advanced_open %} open{% endif %}>
+    <summary>Advanced — {{ advanced_count }} more options for <code>mnp-story {{ form.command }}</code></summary>
+    <p class="help">An option left empty is not sent, so the CLI's own default applies — or the preset's, when one is chosen. The placeholder shows that default.</p>
+    {% for g in form.groups %}
+    <fieldset class="group">
+      <legend>{{ g.title }}</legend>
+      {% if g.key == 'preset' %}
+      <p class="help">A preset is a <code>--config</code> file of settings kept on the <a href="/presets">Presets</a> page, read by an outline and a full story alike, and by the estimate below. A value typed on this form overrides the preset's.</p>
+      {% endif %}
+      {% for f in g.fields %}{% include "_field.html" %}{% endfor %}
+    </fieldset>
+    {% endfor %}
+    <p class="help">Set by this server, never on this form:
+      {% for name, why in form.managed %}<code>{{ name }}</code> — {{ why }}{% if not loop.last %}; {% endif %}{% endfor %}.</p>
+  </details>
+
+  {# Beside the form on a wide screen, in view while the options scroll. #}
+  <div class="form-rail">
+  <section id="estimate" class="panel estimate" aria-live="polite" aria-labelledby="estimate-h"
+    hx-post="/new/estimate" hx-include="#new-form" hx-sync="this:replace"
+    hx-trigger="load, keyup delay:800ms from:#new-form, change delay:200ms from:#new-form">
+    {% include "_estimate.html" %}
+  </section>
+
+  <div class="actions">
+    <button type="submit" name="action" value="review" class="primary">Review the run</button>
+    <button type="submit" formaction="/new" name="action" value="estimate" class="secondary">Estimate</button>
+    <span class="help">Both are free: no model is called until you confirm on the review page.</span>
+  </div>
+  </div>
+</form>

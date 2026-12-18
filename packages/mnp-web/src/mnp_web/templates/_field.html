@@ -1,0 +1,34 @@
+{# One input, typed from the schema. Expects `f` (forms.Field) and `values`. #}
+{% set v = values.get(f.name, '') %}
+{% set fid = 'f-' ~ f.name | replace('.', '-') %}
+<div class="field field-{{ f.widget }}">
+{% if f.widget == 'checkbox' %}
+  <label class="check"><input type="checkbox" id="{{ fid }}" name="{{ f.name }}" value="on"{% if v | lower in ('on', 'true', '1', 'yes') %} checked{% endif %}> {{ f.title }} <code>{{ f.flag }}</code></label>
+{% else %}
+  <label for="{{ fid }}">{{ f.title }} <code>{{ f.flag }}</code>{% if f.required %} <span class="req">required</span>{% endif %}</label>
+  {% if f.widget == 'textarea' or f.widget == 'lines' %}
+  <textarea id="{{ fid }}" name="{{ f.name }}" rows="3" placeholder="{{ f.placeholder }}">{{ v }}</textarea>
+  {% elif f.widget in ('select', 'tristate', 'preset') %}
+  <select id="{{ fid }}" name="{{ f.name }}">
+    {% for value, label in f.choices %}<option value="{{ value }}"{% if value == v %} selected{% endif %}>{{ label }}</option>{% endfor %}
+    {% for value, reason in f.disabled %}<option value="{{ value }}" disabled>{{ value }} (disabled)</option>{% endfor %}
+  </select>
+  {% else %}
+  <input id="{{ fid }}" name="{{ f.name }}" value="{{ v }}"
+    {% if f.widget == 'integer' %}type="number" step="1"{% elif f.widget == 'number' %}type="number" step="any"{% else %}type="text"{% endif %}
+    {% if f.name == 'output' %}placeholder="{{ suggestion or f.placeholder }}"{% elif f.name == 'max_cost' and settings.require_max_cost %}placeholder="left empty: suggested on the review"{% else %}placeholder="{{ f.placeholder }}"{% endif %}
+    {% if f.suggestions %}list="dl-{{ fid }}"{% endif %}{% if f.name == 'output' and resuming and form.command == 'generate' %} readonly{% endif %} autocomplete="off">
+  {% if f.suggestions %}<datalist id="dl-{{ fid }}">{% for s in f.suggestions %}<option value="{{ s }}">{% endfor %}</datalist>{% endif %}
+  {% endif %}
+{% endif %}
+{% if f.help %}<p class="help">{{ f.help }}</p>{% endif %}
+{% for value, reason in f.disabled %}<p class="help muted"><code>{{ value }}</code> is not offered: {{ reason }}</p>{% endfor %}
+{% if f.name == 'max_cost' and settings.require_max_cost %}
+  <p class="help">On this server a run started from the browser must have a ceiling above 0 (<code>web.require_max_cost</code>), so 0 does not mean unlimited here. Left empty, the review fills in the preset's ceiling, or else the high estimate plus {{ (settings.max_cost_margin * 100) | round | int }}%.</p>
+{% elif f.name == 'output' %}
+  <p class="help" id="output-hint">A folder under <code>{{ settings.stories_root }}</code>, never a path.{% if suggestion %} Left empty, it is <code>{{ suggestion }}</code>.{% endif %}</p>
+{% elif f.widget == 'path' %}
+  <p class="help">Relative to the stories root. A path outside it and the server's workspace is refused.</p>
+{% endif %}
+{% if f.config_key %}<p class="help meta">Config key <code>{{ f.config_key }}</code></p>{% endif %}
+</div>

@@ -1,0 +1,80 @@
+{% extends "base.html" %}
+{% block title %}Edit · {{ story.title }}{% endblock %}
+{% block head %}
+{# A refused save (400, 404, 409, 422) answers with its card, saying why and
+   keeping what was typed: HTMX swaps it in rather than dropping it. #}
+<meta name="htmx-config" content='{"responseHandling":[{"code":"204","swap":false},{"code":"[23]..","swap":true},{"code":"^(400|404|409|422)$","swap":true,"error":false},{"code":"[45]..","swap":false,"error":true},{"code":"...","swap":false}]}'>
+{% endblock %}
+{% block content %}
+<nav class="crumbs" aria-label="Breadcrumb"><a href="{{ library_url | default('/') }}">Library</a> <span aria-hidden="true">›</span> <a href="{{ story_url(story.rel, part=part_no) }}"><code>{{ story.rel }}</code></a> <span aria-hidden="true">›</span> Edit</nav>
+<h1>Edit: {{ story.title }}</h1>
+{% if target.part %}<p class="lede">Part {{ target.part.number }} of {{ story.parts_total }}{% if target.part.title %} — {{ target.part.title }}{% endif %}. Each part is its own bundle, edited and validated on its own.</p>{% endif %}
+
+{% if story.kind == 'multipart' and story.parts %}
+<nav class="tabs parts" aria-label="Parts">
+  {# Every part is a link: one this screen does not edit opens with why, and
+     with Validate where that is what repairs it. #}
+  {% for p in story.parts %}
+  {% set editable = p.bundle and p.bundle.loaded and p.status == 'written' %}
+  <a href="{{ edit_url(story.rel, part=p.number) }}"{% if not editable %} class="tab-off" title="not edited here: {{ p.state_words }}"{% endif %}{% if p.number == part_no %} aria-current="page"{% endif %}>Part {{ p.number }}{% if editable and p.verdict %} <span class="tag {{ p.verdict | verdict_class }}">{{ p.verdict | verdict_title }}</span>{% elif not editable %} <span class="tag v-none">{{ p.state_words }}</span>{% endif %}</a>
+  {% endfor %}
+</nav>
+{% endif %}
+
+{% for notice in notices %}<p class="banner" role="status">{{ notice }}</p>{% endfor %}
+
+{% if refusal %}
+<section class="panel" aria-labelledby="refused-h">
+  <h2 id="refused-h">Not editable here</h2>
+  <p class="banner problem">{{ refusal }}</p>
+  {% if job %}<p><a href="/runs/{{ job.run_id }}">Follow run <code>{{ job.run_id }}</code></a>; edit once it has ended.</p>{% endif %}
+  {% if can_validate %}
+  <p><code>mnp-story validate</code> is what repairs the plan counts a hand edit leaves out of step, and it says what else is wrong. It is free and runs offline.</p>
+  <form method="post" action="{{ edit_url(story.rel, part=part_no, action='validate') }}">
+    <button type="submit">Validate this bundle</button>
+  </form>
+  {% elif repair_needs_cli %}
+  <p><code>mnp-story validate</code> is what repairs the plan counts a hand edit leaves out of step, but mnp-story is not installed beside this server, so it cannot run here: run <code>mnp-story validate {{ target.bundle.path | shell_arg }}</code> where it is installed.</p>
+  {% endif %}
+  <p><a href="{{ story_url(story.rel, part=part_no) }}">Back to the story</a></p>
+</section>
+{% else %}
+{% set fingerprint = status.fingerprint %}
+{% include "_edit_status.html" %}
+
+<details class="panel compact how">
+  <summary>How editing works</summary>
+  <ul>
+    <li>Each scene saves on its own, and only what you change is rewritten: its narration or image prompt on its card, who is in it and in which look on <em>Change who is in it…</em>, a chapter's title and cliffhanger in its heading. Nothing else in <code>script.json</code> is rewritten, and nothing else in the bundle is written at all. <code>transcript.txt</code>, the Story screen and the gate reports show the text as last validated until you validate.</li>
+    <li>A narration edit re-records that scene's MP3 and keeps its image; an image-prompt or cast edit redraws its image and keeps its MP3. Either way the scene's clip is made again, and nothing else is — a cut or an added scene re-renders its chapter. A chapter's title or cliffhanger changes no scene's MP3 or image: the title is drawn on the chapter's title card.</li>
+    <li>Scene ids never change: they are identities, not positions. A cut leaves a gap in the sequence. <em>Add a scene after…</em> gives the new scene the next letter of the one it follows that no scene of this story has ever held (<code>0097a</code>, then <code>0097b</code>), placed right after it; you write its narration and image prompt and choose who is in it.</li>
+    <li>A scene's look for each character selects which reference sheet its image is conditioned on. Only the looks begun by the scene's chapter are offered, as the contract allows; a character newly put in a scene is offered the look the nearest earlier scene draws them in. A character's own appearance and looks are not edited here: edit <code>script.json</code> by hand (a character's first look, <code>v1</code>, together with its appearance line) — and a regeneration of any chapter of that part is then refused, since it would revert them.</li>
+    <li>A cliffhanger is owed by every chapter but the story's last, a part's last included when the story goes on: blanking one asks first, and validate then reports it.</li>
+    <li>Before the first edit after a validation, the validated <code>script.json</code> is kept in <code>.work/edits/</code>. <em>Discard unvalidated edits</em> puts it back, and the bundle is then exactly what was stamped, with no re-validation. Discard ends at <em>Validate</em>, which stamps the edits — a failing verdict included. After that, <em>Restore the version from before the last edits</em> puts the kept copy back, and it then needs validating like any edit.</li>
+    <li><em>Validate</em> runs <code>mnp-story validate</code>, which is free and offline: it re-runs every gate, re-derives the plan's counts, re-hashes every scene and re-stamps <code>bundle.json</code>. Until then mnp-produce refuses this bundle. It does not re-run the consistency audit; after a change of substance, <em>Re-run the consistency audit…</em> on the Story screen (<code>mnp-story audit --chapters ch_NN</code>, paid, reviewed with its price first) re-reads the chapters you choose against the continuity record.</li>
+    <li><em>Regenerate this chapter…</em>, in each chapter's heading, has mnp-story write the chapter again from its plan, with notes you give it (<code>mnp-story regen-chapter</code>, paid, reviewed with its price first). The part is compared with the copy mnp-story keeps in its checkpoint, not with the last validation: hand edits to that chapter, validated or not, are replaced if the new one is kept — the review says so — and hand edits to any other chapter of the part, or to its title, a character or a look, refuse it, since the part is written again from the checkpoint.</li>
+    <li>Nothing is edited while a run is active on this story. A later <code>generate --resume</code> leaves an edited bundle exactly as it is, so these edits survive it — a part whose gate rounds a <code>--max-cost</code> ceiling or a provider failure cut short included: once edited, those rounds are not run again, and the resume says so. It writes the parts after it from its checkpoint's copy rather than from your edit, and says that too.</li>
+  </ul>
+</details>
+
+{% if cast_notes %}
+<section class="panel warn-box" aria-labelledby="cast-notes-h">
+  <h2 id="cast-notes-h">Looks, at the last validation</h2>
+  <ul>{% for note in cast_notes %}<li>{{ note }}</li>{% endfor %}</ul>
+  <p class="meta">A character's looks are not edited on this screen: edit <code>script.json</code> by hand, then validate.</p>
+</section>
+{% endif %}
+
+<nav class="toc" aria-label="Chapters">
+  <ol>{% for ch in chapters %}<li><a href="#{{ ch.chapter_id }}">{{ ch.chapter_id }} — {{ ch.title }}</a> <span class="meta">({{ plural(ch.scenes | length, 'scene') }})</span></li>{% endfor %}</ol>
+</nav>
+
+{% for ch in chapters %}
+<section class="chapter-edit" id="{{ ch.chapter_id }}" aria-labelledby="{{ ch.chapter_id }}-h">
+  {% include "_edit_chapter.html" %}
+  {% for scene in ch.scenes %}{% include "_edit_scene.html" %}{% endfor %}
+</section>
+{% endfor %}
+{% endif %}
+{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', path='edit.js') }}" defer></script>{% endblock %}

@@ -1,10 +1,18 @@
 # Product & Technical Requirements Document
 
-**Project:** Automated AI Motivational Content Pipeline for Instagram (Posts & Reels)
+**Project:** Instagram and Manhua creation studio
 **Project name:** `MyContentGenerator`
-**Package prefix:** `mcg`
-**Sibling project:** [MyManhuaGenerator](../MyManhuaGenerator/prd.md): same architecture, same operator, same machine
-**Revision:** 2026-12-18 (rev. 4) - Python 3.13, Codex and local model management
+**Packages:** `mcg-*` for the unified launcher and Instagram, `mnp-*` for Manhua.
+**Revision:** 2026-12-18 (rev. 9) - Inline model download progress and completion.
+
+### Unified application requirements
+
+- One `mcg-web serve` process serves a chooser at `/`, Instagram at `/instagram/` and the Manhua library at `/manhua/`. Manhua retains native routes including `/new`, `/settings` and `/runs`. Instagram routes in the sections below are relative to `/instagram`.
+- Both workflows install from this repository into one Python 3.13 environment. All source packages, prompts, templates, static assets and tests are local. The shared Codex client lives in `mcg_core`. Each workflow keeps its own validation and usage accounting.
+- Manhua supports premise, outline, chapters, review, validation, editing, rendering, archive and recovery. Its supervisor owns the server lifespan. Both production managers must reject competing cross-workspace media jobs. Both use the same local AI root by default. Each workspace retains its own settings and logs.
+- Fresh migration starts with empty libraries. Exclude old stories, render outputs, job databases and credentials. Preserve the private protected-name list and selected local presets outside Git. No runtime path may depend on the source checkout.
+- Acceptance requires working navigation, independent storage, access to local assets and the writer CLIs, a no-spend story preflight, and regression checks for both workflows. Verify real rendering separately with installed models. See [Manhua engine reference](manhua/prd.md) for the original domain requirements. The sections below describe Instagram unless stated otherwise.
+
 **Status:** Planning, posts, reels, web UI and per-file downloads are implemented. Production requires separately installed ComfyUI and model files. M0 measurements are historical. See [README](README.md) and [usage guide](USAGE.md) for current operation.
 **Target environment:** Windows 11, Python 3.13.x in `.venv`, FFmpeg 6.0+ (9.0.2 here), NVIDIA GPU (RTX 3050 Laptop, **4 GB VRAM**, here), CLI + local web UI
 
@@ -152,7 +160,11 @@ The paths are configuration, not code (§3.2). `C:\AI` is the default for `local
 
 ### 2.4 Local models
 
-`mcg-produce models` returns JSON with each file's key, group, URL, target path, byte count and state. **Settings > Local models** displays the inventory. **Check again** refreshes it. Inventory checks size. A size mismatch requires manual review.
+**Model download folder.** Display the effective root above the model inventory. Save an absolute local folder in the Git-ignored `.mcg/model-root.txt` and apply it to both applications for inventory, downloads, diagnostics and subsequent production. Derive the ComfyUI Portable and Kokoro subfolders under that root. Reject invalid paths and changes during media jobs. Leave existing model files untouched. Without a saved preference, retain the configured paths and defaults.
+
+Label the bundled Instagram image workflows with their tested 4 GB GPU capacity and Kokoro with its CPU requirement. Keep higher-memory alternatives in a separate expandable comparison with sources. Distinguish measured peaks from estimates, identify precision and benchmark hardware where available, and exclude comparison entries from the required download list.
+
+`mcg-produce models` returns JSON with each file's key, group, URL, target path, byte count and state. The CLI includes an Instagram `required` flag for the configured workflow and output formats. **Settings > Local models** groups only required entries, adding matching local Manhua checkpoint and speech files. Shared files appear once. The download route rechecks eligibility. **Check again** refreshes it. Inventory checks size. A size mismatch requires manual review.
 
 | Group | Download keys | Approximate total |
 | --- | --- | --- |
@@ -160,7 +172,7 @@ The paths are configuration, not code (§3.2). `C:\AI` is the default for `local
 | SD 1.5 (alternative) | `counterfeit` | 2.13 GB |
 | Kokoro narration | `kokoro`, `voices` | 354 MB |
 
-Select **Download** for a missing file or run `mcg-produce models --download voices` with the desired key. The UI submits one production job at a time. Follow progress under **Runs**.
+Select **Download** for a missing file or run `mcg-produce models --download voices` with the desired key. The UI submits one production job at a time. Settings displays live byte counts and percentage beside the file, reconnects on reopening and disables competing downloads and folder changes. After successful verification and installation, update the file status, total installed count, diagnostics and voices without navigating away. Show failures with an inline retry control. Keep full logs in Runs.
 
 The fixed catalog in `mcg_produce/models.py` determines sources and destinations. The downloader checks disk space, stages a temporary file, checks byte count for every file and validates SHA-256 for image weights. It publishes the file without replacing existing targets. Image weights go under `ComfyUI/models` in the portable install and voice files in the configured Kokoro directory.
 

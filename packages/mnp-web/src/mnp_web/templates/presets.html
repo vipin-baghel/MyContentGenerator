@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block title %}Presets{% endblock %}
+{% block content %}
+<h1>Presets</h1>
+<p class="lede">A preset is a <code>mnp-story --config</code> file: settings you want for more than one story. Choose one under <em>Advanced</em> on the New story form, for an outline or a full story — the live estimate reads it too; anything typed on the form overrides it. Each is checked by <code>mnp-story</code> before it is saved, and kept in <code>{{ directory }}</code>.</p>
+{% if saved %}<p class="banner" role="status">Preset <code>{{ saved }}</code> was checked by mnp-story and saved.</p>{% endif %}
+<p><a class="button primary" href="/presets/new">New preset</a></p>
+{% if not rows %}
+<section class="panel"><p>No presets yet.</p></section>
+{% else %}
+<div class="cards">
+{% for r in rows %}
+  <section class="card" aria-labelledby="p-{{ r.name }}">
+    <h2 id="p-{{ r.name }}"><code>{{ r.name }}</code></h2>
+    {% if r.problem %}<p class="problem">{{ r.problem }}</p>{% endif %}
+    {% if r.settings %}
+    <dl class="facts">{% for path, value in r.settings %}<dt><code>{{ path }}</code></dt><dd>{{ value }}</dd>{% endfor %}</dl>
+    {% elif not r.problem %}<p class="meta">Every setting at the CLI's default.</p>{% endif %}
+    <p><a href="/presets/{{ r.name }}">Edit</a> · <a href="/new?config={{ r.name }}">Use for a new story</a></p>
+    <details class="stop">
+      <summary>Delete…</summary>
+      <form method="post" action="/presets/{{ r.name }}/delete">
+        <p>Delete <code>{{ r.name }}</code>? A run already started with it is not affected: its settings were read when it started.</p>
+        <button type="submit" class="danger">Yes, delete it</button>
+      </form>
+    </details>
+  </section>
+{% endfor %}
+</div>
+{% endif %}
+{% endblock %}

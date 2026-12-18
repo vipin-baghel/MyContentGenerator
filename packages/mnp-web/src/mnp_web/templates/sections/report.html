@@ -1,0 +1,190 @@
+{% set r = body.report %}
+<h2 id="section-h">Gate report</h2>
+{% if r is none %}
+<p>No gates have run: there is no prose in this bundle to check.</p>
+{% else %}
+<div class="verdict-box {{ r.verdict | verdict_class }}">
+  <p><span class="badge {{ r.verdict | verdict_class }}">{{ r.verdict_title }}</span> {{ r.verdict_sentence }}</p>
+  {% if r.headline %}<p class="meta">{{ r.headline }}.</p>{% endif %}
+</div>
+{% if bundle and not bundle.loaded %}
+<p class="warn-box">script.json does not load, so whatever this stamp says, the bundle cannot be produced until the script is fixed and re-validated. What is wrong is listed above.</p>
+{% elif bundle and bundle.stale %}
+{% set why = stale_reason(bundle) %}
+{% if why and why.kind == 'never' %}
+<p class="warn-box">This bundle was never validated, so nothing vouches for its hashes: it cannot be produced until it is validated.</p>
+{% else %}
+<p class="warn-box">This report describes the script as it was last validated{% if why %}, and {{ why.clause }}{% endif %}: the bundle cannot be produced until it is validated again, which writes a fresh report.</p>
+{% endif %}
+{% endif %}
+
+{% if r.source %}
+<p class="source{% if not r.current %} warn-box{% endif %}">{{ r.source_note }}</p>
+{% if r.settings_line %}<p class="meta">Judged under: {{ r.settings_line }}. <code>mnp-story validate</code> re-checks under the same settings unless told otherwise.</p>{% endif %}
+{% else %}
+<p class="warn-box">This bundle has no quality_report.json or validation_report.json, so only its verdict is known: the reasons behind it are not on disk.</p>
+{% endif %}
+{% for p in body.problems %}<p class="problem">{{ p }}</p>{% endfor %}
+
+{% if r.failed %}
+<h3>What failed</h3>
+{% for g in r.failed %}{% include "sections/_gate.html" %}{% endfor %}
+{% endif %}
+
+{% if r.not_checked or r.not_run %}
+<h3>What was not checked</h3>
+<p class="meta">A check that could not run is neither a pass nor a failure, and is not counted as either.</p>
+{% if r.not_run %}
+<ul class="reasons">{% for reason in r.not_run %}<li>{{ reason }}</li>{% endfor %}</ul>
+{% endif %}
+{% for g in r.not_checked %}{% include "sections/_gate.html" %}{% endfor %}
+{% endif %}
+
+{% if r.passed %}
+<h3>What passed</h3>
+{% for g in r.passed %}{% include "sections/_gate.html" %}{% endfor %}
+{% endif %}
+
+{% if r.looks is not none and not body.looks_shown_above %}
+<h3 id="looks-h">Looks to check</h3>
+{% if r.looks %}
+<p class="meta">What <code>validate</code> noted about the look each scene draws its characters in. Notes only: they never move the verdict, and a scene may show an older look on purpose — a flashback, say.</p>
+<ul class="reasons looks">{% for n in r.looks %}<li{% if not n.translated %} class="raw"{% endif %}>{{ n.text }}</li>{% endfor %}</ul>
+{% else %}
+<p><code>validate</code> noted nothing about the scenes' looks.</p>
+{% endif %}
+{% endif %}
+
+<h3>Repairs</h3>
+{% if r.budget %}
+<p>{{ r.budget.sentence }}</p>
+{% if r.budget.skipped %}<ul class="reasons">{% for s in r.budget.skipped %}<li>{{ s }}</li>{% endfor %}</ul>{% endif %}
+<p class="meta">From the generation run. <code>mnp-story validate</code> re-checks the gates, not this.</p>
+{% else %}
+<p class="meta">No record of the run's rewrites is in this bundle.</p>
+{% endif %}
+
+{% set scope = 'part' if story.kind == 'multipart' else 'script' %}
+{% if r.regenerated or r.regenerated_elsewhere %}
+<h3>Chapters written again</h3>
+<p class="meta">Every <code>mnp-story regen-chapter</code> on this story, kept or discarded, oldest first — each one paid for.</p>
+{% if r.regenerated %}
+<ul class="reasons">{% for g in r.regenerated %}<li>{{ g.sentence }}{% if g.notes %} The notes it was given: “{{ g.notes }}”{% endif %}</li>{% endfor %}</ul>
+{% endif %}
+{% if r.regenerated_elsewhere %}
+<details class="elsewhere">
+  <summary>On chapters not in this {{ scope }} ({{ r.regenerated_elsewhere | length }})</summary>
+  <ul class="reasons">{% for g in r.regenerated_elsewhere %}<li>{{ g.sentence }}{% set g_part = body.chapter_parts.get(g.chapter) if body.chapter_parts else none %}{% if g_part %} <span class="tag">Part {{ g_part }}</span>{% endif %}</li>{% endfor %}</ul>
+</details>
+{% endif %}
+{% endif %}
+
+<h3>Unresolved contradictions</h3>
+{% if r.contradictions %}
+<p>The consistency audit found these and the rewrites that followed did not remove them. The {{ 'part' if scope == 'part' else 'story' }} shipped with them; each is worth reading against the transcript.</p>
+{% for c in r.contradictions %}
+{% set c_here = true %}
+{% include "sections/_contradiction.html" %}
+{% endfor %}
+{% elif r.contradiction_lines %}
+<ul class="reasons">{% for line in r.contradiction_lines %}<li>{{ line }}</li>{% endfor %}</ul>
+<p class="meta">This report predates the detailed list; the claims themselves are in the chapter's audit under <code>.work/</code>.</p>
+{% elif not r.has_run_record %}
+<p class="meta">Not recorded: this bundle has no quality_report.json, where the run keeps them.</p>
+{% elif r.audited is none %}
+<p>None recorded{% if r.contradictions_elsewhere or r.contradiction_lines_elsewhere %} on this {{ scope }}'s chapters{% endif %}. <span class="meta">This report predates the record of which chapters the consistency audit read, so this may also mean it did not run (<code>generate --no-audit</code>).</span></p>
+{% elif not r.audited %}
+<p>Not audited: the consistency audit did not run on this {{ scope }}'s chapters (<code>generate --no-audit</code>), so none were looked for.</p>
+{% elif r.not_audited %}
+<p>None in the chapters the consistency audit read. {{ r.not_audited | join(', ') }} {{ 'was' if r.not_audited | length == 1 else 'were' }} not audited, so none were looked for there.</p>
+{% else %}
+<p>None{% if r.contradictions_elsewhere or r.contradiction_lines_elsewhere %} on this {{ scope }}'s chapters{% endif %}: every chapter's final audit was clean.</p>
+{% endif %}
+{% if r.contradictions_elsewhere or r.contradiction_lines_elsewhere %}
+<details class="elsewhere">
+  <summary>On chapters not in this {{ scope }} ({{ r.contradictions_elsewhere | length + r.contradiction_lines_elsewhere | length }})</summary>
+  <p class="meta">The run's record covers the whole story, so every part carries every part's.</p>
+  {% for c in r.contradictions_elsewhere %}
+  {% set c_here = false %}
+  {% set c_part = body.chapter_parts.get(c.chapter) if body.chapter_parts else none %}
+  {% include "sections/_contradiction.html" %}
+  {% endfor %}
+  {% if r.contradiction_lines_elsewhere %}
+  <ul class="reasons">{% for line in r.contradiction_lines_elsewhere %}<li>{{ line }}</li>{% endfor %}</ul>
+  {% endif %}
+</details>
+{% endif %}
+
+{% set rc = r.reconciliation %}
+{% if rc is not none %}
+<h3>Arcs written side by side</h3>
+{% if not rc.ran %}
+<p class="meta">{{ rc.sentence }}</p>
+{% else %}
+<p>{{ rc.sentence }}</p>
+{% if rc.not_reconciled %}
+<ul class="reasons">{% for arc, why in rc.not_reconciled %}<li>{{ arc }} was not checked against the arcs before it: {{ why }}. A contradiction between them has not been looked for.</li>{% endfor %}</ul>
+{% endif %}
+{% if rc.unresolved %}
+<p>Left unresolved{% if scope == 'part' %} on this part's chapters{% endif %} — each a claim a later arc's record makes against an earlier one's:</p>
+{% for c in rc.unresolved %}
+{% set c_here = true %}
+{% include "sections/_contradiction.html" %}
+{% endfor %}
+{% endif %}
+{% if rc.unresolved_elsewhere %}
+<details class="elsewhere">
+  <summary>Left unresolved on chapters not in this {{ scope }} ({{ rc.unresolved_elsewhere | length }})</summary>
+  {% for c in rc.unresolved_elsewhere %}
+  {% set c_here = false %}
+  {% set c_part = body.chapter_parts.get(c.chapter) if body.chapter_parts else none %}
+  {% include "sections/_contradiction.html" %}
+  {% endfor %}
+</details>
+{% endif %}
+<p class="meta">The reconciliation audit reads what each arc's record established, not its prose. From the generation run, story-wide.</p>
+{% endif %}
+{% endif %}
+
+{% if r.demotions is not none %}
+<h3>Cast tiers</h3>
+{% if r.demotions %}
+<p>The cast-size check moved {{ plural(r.demotions | length, 'character') }} down a tier to fit the caps — in each tier over its cap the most-seen keep their place, and the protagonist is never moved:</p>
+<ul class="reasons">{% for d in r.demotions %}<li>{{ d.sentence }}</li>{% endfor %}</ul>
+<p class="meta">The tier is part of script.json's cast, which production reads, so a demotion changes what is drawn. From the generation run, story-wide; <code>validate</code> reports the cast check and never demotes.</p>
+{% else %}
+<p>The run moved no one down a tier.</p>
+{% endif %}
+{% endif %}
+{% if r.promotions is not none %}
+{% if r.demotions is none %}<h3>Cast tiers</h3>{% endif %}
+{% if r.promotions %}
+<p>The cast-size check moved {{ plural(r.promotions | length, 'character') }} up a tier — each is on screen in the share of the scenes the tier above is drawn for, and no tier went past its cap:</p>
+<ul class="reasons">{% for p in r.promotions %}<li>{{ p.sentence }}</li>{% endfor %}</ul>
+<p class="meta">A promotion changes what is drawn too: a principal gets a full-body reference sheet and consistency checks a recurring character does not. From the generation run, story-wide; the protagonist is never moved.</p>
+{% else %}
+<p>The run moved no one up a tier.</p>
+{% endif %}
+{% endif %}
+{% if r.promotable and not body.promotable_shown_above %}
+<p>By this script's own scenes, <code>validate</code> notes {{ plural(r.promotable | length, 'character') }} the cast check would move up a tier:</p>
+<ul class="reasons">{% for p in r.promotable %}<li>{{ p.sentence }}</li>{% endfor %}</ul>
+<p class="meta">A note, never a verdict: the run counts the whole story written so far, which one part cannot see, so a part can show one here the run did not make.</p>
+{% endif %}
+
+{% if r.looks_carried is not none %}
+<h3>Looks carried</h3>
+{% if r.looks_carried %}
+<p>A bundle carries at most four looks per character, chosen for its own chapters; the record keeps every one. These characters changed more often than that:</p>
+<ul class="reasons">{% for l in r.looks_carried %}<li>{{ l.sentence }}</li>{% endfor %}</ul>
+<p class="meta">From the generation run, for this {{ scope }}. Which looks a {{ scope }} carries depends only on its own chapters, so the parts written after it never change it.</p>
+{% else %}
+<p>Every character's looks fit what a bundle carries: each scene is drawn in the look the story has reached.</p>
+{% endif %}
+{% endif %}
+
+{% if r.compaction %}
+<h3>The continuity record</h3>
+<p>{{ r.compaction }}</p>
+{% endif %}
+{% endif %}

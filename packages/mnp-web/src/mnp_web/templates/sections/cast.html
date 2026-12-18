@@ -1,0 +1,41 @@
+<h2 id="section-h">Cast</h2>
+{% for p in body.problems %}<p class="problem">{{ p }}</p>{% endfor %}
+{% if body.cast %}
+<p class="meta">{{ plural(body.cast | length, 'character') }}. The appearance and identity cue are what production draws from, so a line that is vague here is vague in four hundred images. Each look is a reference-sheet set of its own, begun at a chapter; which one a scene draws a character in is that scene's to say (the Edit screen shows and changes it).</p>
+<div class="cards">
+{% for c in body.cast %}
+{% set looks = c.variants if c.variants is iterable and c.variants is not string else [] %}
+{% set demoted = body.demotions.get(c.character_id) if body.demotions else none %}
+<article class="card">
+  <h3>{{ c.name }}</h3>
+  <p class="meta">{{ c.role }}{% if c.tier %} · {{ c.tier }}{% endif %} · <code>{{ c.character_id }}</code></p>
+  {% if demoted %}<p class="warn-text">{{ demoted.sentence }}</p>{% endif %}
+  {% set promoted = body.promotions.get(c.character_id) if body.promotions else none %}
+  {% if promoted %}<p class="warn-text">{{ promoted.sentence }}</p>{% endif %}
+  <dl class="facts">
+    {% if c.want %}<dt>Wants</dt><dd>{{ c.want }}</dd>{% endif %}
+    {% if c.flaw %}<dt>Flaw</dt><dd>{{ c.flaw }}</dd>{% endif %}
+    {% if c.appearance %}<dt>Appearance</dt><dd>{{ c.appearance }}</dd>{% endif %}
+    {% if c.identity_cue %}<dt>Identity cue</dt><dd>{{ c.identity_cue }}</dd>{% endif %}
+    {% if looks %}
+    <dt>Looks</dt>
+    <dd>
+      <ul class="looks">
+      {% for v in looks %}
+        {% set v_part = body.chapter_parts.get(v.from_chapter) if body.chapter_parts else none %}
+        <li><strong>{{ v.variant_id }}</strong> from {{ v.from_chapter }}{% if v_part %} (part {{ v_part }}){% endif %}{% if v.variant_id == 'v1' %} — the blueprint's look{% if c.appearance and v.appearance != c.appearance %}, <span class="warn-text">which no longer matches the appearance above: production draws every look from this list</span>{% endif %}{% elif v.appearance_delta %} — {{ v.appearance_delta }}{% endif %}{% if v.variant_id != 'v1' or (c.appearance and v.appearance != c.appearance) %}: {{ v.appearance }}{% endif %}{% if v.identity_cue %} <span class="meta">Cue: {{ v.identity_cue }}</span>{% endif %}{% if v.parts is defined and v.parts is not none %}{% if not v.parts %} <span class="warn-text">Recorded, not drawn: a bundle carries at most four looks per character, and no part carries this one.</span>{% elif body.chapter_parts %} <span class="meta">Drawn in part {{ v.parts | join(', ') }}.</span>{% endif %}{% endif %}</li>
+      {% endfor %}
+      </ul>
+      {% if looks | length == 1 %}<p class="meta">One look all story long: no change the prose showed was permanent and visible.</p>{% elif looks | selectattr('parts', 'defined') | selectattr('parts', 'equalto', []) | list %}<p class="meta">Every look above is in the record. A bundle carries at most four looks per character, chosen for its own chapters: where one was not carried, those scenes are drawn in the carried look before it — behind the story, never ahead of it.</p>{% endif %}
+    </dd>
+    {% endif %}
+  </dl>
+</article>
+{% endfor %}
+</div>
+{% if not body.cast | selectattr('variants') | list %}
+<p class="meta">No looks are recorded for this cast — there is no prose yet, or the bundle was written before mnp-story recorded looks — so production draws each character from the appearance above.</p>
+{% endif %}
+{% elif not body.problems %}
+<p>The blueprint lists no characters.</p>
+{% endif %}

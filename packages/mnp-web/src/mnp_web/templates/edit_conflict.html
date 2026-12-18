@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{# A save refused because script.json changed since the page read it, without
+   JavaScript: a scene's (`scene`) or a chapter's title and cliffhanger
+   (`chapter`). It shows what the file holds now and what was typed, and offers
+   no form: the way on is a reload. #}
+{% set what = ('Scene ' ~ scene.scene_id) if scene else (chapter.chapter_id if chapter else 'script.json') %}
+{% set anchor = ('scene-' ~ scene.scene_id) if scene else (chapter.chapter_id if chapter else '') %}
+{% block title %}Not saved · {{ story.title }}{% endblock %}
+{% block content %}
+<nav class="crumbs" aria-label="Breadcrumb"><a href="{{ library_url | default('/') }}">Library</a> <span aria-hidden="true">›</span> <a href="{{ story_url(story.rel, part=part_no) }}"><code>{{ story.rel }}</code></a> <span aria-hidden="true">›</span> <a href="{{ edit_url(story.rel, part=part_no) }}">Edit</a></nav>
+<h1>{{ what }} was not changed</h1>
+<p class="banner problem" role="alert">{{ message }}</p>
+
+{% if scene %}
+{% if scene.current %}
+<section class="panel" aria-labelledby="now-h">
+  <h2 id="now-h">Scene {{ scene.scene_id }} now reads</h2>
+  <p><span class="label">Narration</span> {{ scene.current.narration }}</p>
+  <p><span class="label">Image prompt</span> {{ scene.current.image_prompt }}</p>
+</section>
+{% else %}
+<p>Scene {{ scene.scene_id }} is no longer in script.json.</p>
+{% endif %}
+{% elif chapter %}
+{% if chapter.current and chapter.current.title %}
+<section class="panel" aria-labelledby="now-h">
+  <h2 id="now-h">{{ chapter.chapter_id }} now reads</h2>
+  <p><span class="label">Title</span> {{ chapter.current.title }}</p>
+  <p><span class="label">Cliffhanger</span> {{ chapter.current.cliffhanger or '(none)' }}</p>
+</section>
+{% else %}
+<p>{{ chapter.chapter_id }} is no longer in script.json.</p>
+{% endif %}
+{% endif %}
+
+{% set typed = (scene.typed if scene else (chapter.typed if chapter else {})) %}
+{% if typed %}
+<section class="panel" aria-labelledby="typed-h">
+  <h2 id="typed-h">What you typed</h2>
+  <p class="help">Kept here so it is not lost: copy it before you reload.</p>
+  {% for name, text in typed.items() if name != 'blank' %}
+  <div class="field">
+    <label for="typed-{{ name }}">{{ {'narration': 'Narration', 'image_prompt': 'Image prompt', 'title': 'Title', 'cliffhanger': 'Cliffhanger'}.get(name, name) }}</label>
+    <textarea id="typed-{{ name }}" rows="4" readonly>{{ text }}</textarea>
+  </div>
+  {% endfor %}
+</section>
+{% endif %}
+
+<p class="actions"><a class="button primary" href="{{ edit_url(story.rel, part=part_no) }}#{{ anchor }}">Reload the Edit screen</a></p>
+{% endblock %}

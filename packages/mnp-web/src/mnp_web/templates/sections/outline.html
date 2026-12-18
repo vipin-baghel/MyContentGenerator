@@ -1,0 +1,57 @@
+<h2 id="section-h">Outline</h2>
+{% for p in body.problems %}<p class="problem">{{ p }}</p>{% endfor %}
+{% set o = body.outline %}
+{% set arcs = body.arcs %}
+{% set regen_here = not active_job and regen_offered(story) %}
+{% if arcs %}
+<p class="meta">{{ plural(arcs | length, 'arc') }}, {{ plural(body.total_chapters, 'chapter') }}{% if body.arc_parts %}, across {{ story.parts_total }} parts cut on arc boundaries{% endif %}.</p>
+<ol class="arcs">
+{% for arc in arcs %}
+<li class="arc">
+  <h3>{{ arc.title }}
+    {% if body.arc_parts.get(arc.arc_id) %}<span class="tag">Part {{ body.arc_parts[arc.arc_id] }}</span>{% endif %}
+  </h3>
+  <p class="meta"><code>{{ arc.arc_id }}</code> · {{ plural(arc.chapter_count or 0, 'chapter') }} · tier {{ arc.tier_start }} → {{ arc.tier_end }} · stakes {{ arc.stakes_start }} → {{ arc.stakes_end }} of 10</p>
+  <dl class="facts">
+    {% if arc.goal %}<dt>Goal</dt><dd>{{ arc.goal }}</dd>{% endif %}
+    {% if arc.antagonist %}<dt>Against</dt><dd>{{ arc.antagonist }}</dd>{% endif %}
+    {% if arc.escalation %}<dt>Escalation</dt><dd>{{ arc.escalation }}</dd>{% endif %}
+    {% if arc.climax %}<dt>Climax</dt><dd>{{ arc.climax }}</dd>{% endif %}
+    {% if arc.payoff %}<dt>Payoff</dt><dd>{{ arc.payoff }}</dd>{% endif %}
+  </dl>
+  {% set written = body.arc_chapters.get(arc.arc_id) if body.arc_chapters else none %}
+  {% if written %}
+  <details class="arc-chapters"><summary>{{ plural(written | length, 'chapter') }} written</summary>
+    <ul class="plain">
+      {% for cid, title, pno in written %}<li><a href="{{ story_url(story.rel, part=pno, section='transcript') }}#{{ cid }}"><code>{{ cid }}</code> {{ title }}</a>{% if pno %} <span class="tag">Part {{ pno }}</span>{% endif %}{% if regen_here and not regen_blocked(story, cid) %} · <a href="{{ regen_url(story.rel, cid) }}">Regenerate this chapter…</a>{% endif %}</li>{% endfor %}
+    </ul>
+  </details>
+  {% endif %}
+</li>
+{% endfor %}
+</ol>
+{% elif o and not body.problems %}
+<p>The outline has no arcs.</p>
+{% endif %}
+
+<h3>Threads</h3>
+{% if body.threads %}
+<p class="meta">The questions the story promises to answer, each by a deadline arc. The promised-answers gate checks each is answered in the prose, with the scene that answers it.</p>
+<table class="threads">
+  <thead><tr><th scope="col">Question</th><th scope="col">Weight</th><th scope="col">Opened</th><th scope="col">Answered by</th></tr></thead>
+  <tbody>
+  {% for t in body.threads %}
+  {% set opened = arcs[t.opened_in_arc - 1] if (t.opened_in_arc is number and 1 <= t.opened_in_arc <= arcs | length) else none %}
+  {% set due = arcs[t.must_close_by_arc - 1] if (t.must_close_by_arc is number and 1 <= t.must_close_by_arc <= arcs | length) else none %}
+  <tr>
+    <td>{{ t.question }}{% if t.label %}<div class="meta">{{ t.label }}</div>{% endif %}</td>
+    <td>{{ t.importance }}</td>
+    <td>arc {{ t.opened_in_arc }}{% if opened %}<div class="meta">{{ opened.title }}</div>{% endif %}</td>
+    <td>arc {{ t.must_close_by_arc }}{% if due %}<div class="meta">{{ due.title }}{% if body.arc_parts.get(due.arc_id) %} · part {{ body.arc_parts[due.arc_id] }}{% endif %}</div>{% endif %}</td>
+  </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% elif body.threads is not none %}
+<p>No threads are registered.</p>
+{% endif %}

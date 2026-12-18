@@ -29,7 +29,7 @@
 <section class="panel" data-panel="provided">
   <p class="lead">Type or paste the exact quotes, one per line. Each is locked as typed: it appears word for
     word in the image, the reel's text and the voiceover. End a line with <code>— Name</code> to show an attribution.</p>
-  <form method="post" action="/new/provided" class="stack">
+  <form method="post" action="{{ prefix }}/new/provided" class="stack">
     <label>Quotes
       <textarea name="quotes" rows="8" required placeholder="Discipline is choosing what you want most over what you want now.
 The pain of discipline weighs ounces; the pain of regret weighs tons — Jim Rohn"></textarea>
@@ -42,7 +42,7 @@ The pain of discipline weighs ounces; the pain of regret weighs tons — Jim Roh
 <section class="panel" data-panel="suggested" hidden>
   <p class="lead">Claude or Antigravity writes candidate quotes for a theme. You pick (and can edit) the ones to make.
     Suggested lines are never attributed to anyone.</p>
-  <form method="post" action="/new/suggested" class="stack">
+  <form method="post" action="{{ prefix }}/new/suggested" class="stack">
     <label>Theme <input type="text" name="theme" required placeholder="discipline over motivation"></label>
     <fieldset class="row">
       <label>Tone <input type="text" name="tone" placeholder="stoic, calm, aggressive…"></label>

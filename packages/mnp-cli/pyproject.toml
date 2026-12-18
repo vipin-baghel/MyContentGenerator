@@ -1,0 +1,19 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "mnp-cli"
+version = "0.1.0"
+description = "Thin wrapper composing mnp-story and mnp-produce"
+requires-python = ">=3.13,<3.14"
+dependencies = [
+    "mnp-story",
+    "mnp-produce",
+]
+
+[project.scripts]
+mnp = "mnp_cli.main:app"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/mnp_cli"]

@@ -1,0 +1,39 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "mnp-web"
+version = "0.1.0"
+description = "Local operator UI for MyManhuaGenerator — drives mnp-story and mnp-produce as subprocesses"
+requires-python = ">=3.13,<3.14"
+dependencies = [
+    # mnp-core and nothing else from this repo (PRD 4.4 rule 4, NFR20). The
+    # two halves are run as subprocesses, never imported: depending on either
+    # would put the LLM SDK or the media stack into this process and undo the
+    # separate installability the split exists for.
+    "mnp-core",
+    # 0.132 is the first that will not parse a body sent without a
+    # Content-Type as JSON — the one a cross-site page can send without a
+    # CORS preflight. The app's own origin check is the main defence; this
+    # keeps an old resolver from quietly removing the second.
+    "fastapi>=0.132",
+    "uvicorn>=0.29",
+    "jinja2>=3.1",
+    "sse-starlette>=2.0",
+    "pydantic-settings>=2.2",
+    "python-multipart>=0.0.9",
+    # The supervisor's process-tree work: stop a run and every `claude` it
+    # started, and tell a live pid from a reused one on restart (PRD 12.4).
+    # The one library that does both on Windows and POSIX.
+    "psutil>=5.9",
+    # Config presets are the YAML files `mnp-story generate --config` reads;
+    # the editor writes them and reads them back (PRD 3.2, 12.5).
+    "pyyaml>=6.0",
+]
+
+[project.scripts]
+mnp-web = "mnp_web.cli:app"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/mnp_web"]

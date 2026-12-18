@@ -1,0 +1,32 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "mnp-story"
+version = "0.1.0"
+description = "Stage 1 story engine for MyManhuaGenerator — premise to story bundle"
+requires-python = ">=3.13,<3.14"
+dependencies = [
+    "mnp-core",
+    "mcg-core",
+    "regex>=2024.5",
+    # PRD 3.2/3.3 specify YAML for the defaults and `--config` files. Kept
+    # rather than quietly substituting TOML: config is operator-facing, and
+    # the format the spec names is the one an operator will reach for.
+    "PyYAML>=6.0",
+]
+
+# No media dependencies and no FFmpeg requirement (NFR9).
+# The default backend is the Claude Code CLI, which needs no API key and no SDK.
+# `--provider anthropic` needs this extra: 1.x for `output_config` (structured
+# output and effort) on `messages.stream`, which the backend is built on.
+[project.optional-dependencies]
+anthropic = ["anthropic>=1"]
+openai = ["openai>=1.40"]
+
+[project.scripts]
+mnp-story = "mnp_story.cli:app"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/mnp_story"]

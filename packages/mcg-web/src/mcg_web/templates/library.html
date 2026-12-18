@@ -2,16 +2,16 @@
 {% block content %}
 <div class="head-row">
   <h1>Library</h1>
-  <a class="button primary" href="/new">+ New batch</a>
+  <a class="button primary" href="{{ prefix }}/new">+ New batch</a>
 </div>
 {% if not batches %}
-  <p class="empty">No batches yet. <a href="/new">Start one</a> with your own quotes or with suggestions.</p>
+  <p class="empty">No batches yet. <a href="{{ prefix }}/new">Start one</a> with your own quotes or with suggestions.</p>
 {% endif %}
 <div class="grid cards">
   {% for b in batches %}
-  <a class="card batch-card" href="/batch/{{ b.name }}">
+  <a class="card batch-card" href="{{ prefix }}/batch/{{ b.name }}">
     <div class="thumbs">
-      {% for t in b.thumbs %}<img src="/media/{{ b.name }}/{{ t }}" alt="">{% endfor %}
+      {% for t in b.thumbs %}<img src="{{ prefix }}/media/{{ b.name }}/{{ t }}" alt="">{% endfor %}
       {% if not b.thumbs %}<div class="thumb-empty">{{ b.batch.mode if b.batch else "?" }}</div>{% endif %}
     </div>
     <div class="card-body">

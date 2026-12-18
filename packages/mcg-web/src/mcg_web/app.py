@@ -14,6 +14,7 @@ import asyncio
 import json
 import re
 import time
+from collections.abc import Callable
 from datetime import date
 from pathlib import Path
 from urllib.parse import quote, urlparse
@@ -24,6 +25,8 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
 from mcg_core import gates, text
+from mcg_core.config import load_config, local_ai_dir
+from mcg_core.model_root import save_root
 from mcg_core.models.piece import Edit, piece_path, read_piece, write_piece
 from mcg_web.jobs import JobManager, JobRefused, run_now
 from mcg_web.library import Library, safe_name
@@ -39,11 +42,18 @@ class Settings:
         self.workspace = (self.cwd / workspace).resolve()
 
 
-def create_app(settings: Settings) -> FastAPI:
+def create_app(
+    settings: Settings,
+    *,
+    prefix: str = "",
+    shared_models: Callable[[], set[Path]] = set,
+    root_changed: Callable[[Path], None] | None = None,
+) -> FastAPI:
     settings.batches_root.mkdir(parents=True, exist_ok=True)
     app = FastAPI(title="MyContentGenerator", docs_url=None, redoc_url=None, openapi_url=None)
     app.mount("/static", StaticFiles(directory=HERE / "static"), name="static")
     templates = Jinja2Templates(directory=HERE / "templates")
+    templates.env.globals["prefix"] = prefix
     library = Library(settings.batches_root)
     jobs = JobManager(settings.workspace, settings.cwd)
     cache: dict[str, tuple[float, object]] = {}
@@ -76,7 +86,7 @@ def create_app(settings: Settings) -> FastAPI:
             url += f"{sep}msg={quote(msg[:600])}"
         elif err:
             url += f"{sep}err={quote(err[:1200])}"
-        return RedirectResponse(url, status_code=303)
+        return RedirectResponse(prefix + url, status_code=303)
 
     def batch_or_404(name: str):
         try:
@@ -443,7 +453,7 @@ def create_app(settings: Settings) -> FastAPI:
                     payload = {
                         "status": job.status if job else "lost",
                         "exit_code": job.exit_code if job else None,
-                        "then": job.then if job else "/",
+                        "then": prefix + (job.then if job else "/"),
                     }
                     yield f"event: done\ndata: {json.dumps(payload)}\n\n"
                     return
@@ -463,21 +473,49 @@ def create_app(settings: Settings) -> FastAPI:
     def model_files():
         code, out = run_now("mcg-produce", ["models"], settings.cwd)
         try:
-            return json.loads(out) if code == 0 else []
+            catalog = json.loads(out) if code == 0 else None
         except ValueError:
-            return []
+            return None
+        if catalog is None:
+            return None
+        shared = shared_models()
+        return [m for m in catalog if m["required"] or Path(m["path"]) in shared]
+
+    @app.post("/settings/model-folder")
+    def model_folder(folder: str = Form("")):
+        with jobs.production_lock:
+            if jobs.other_production_active() or any(
+                job.program == "mcg-produce" for job in jobs.active()
+            ):
+                return back("/settings", err="Wait for production or downloads to finish.")
+            try:
+                root = save_root(settings.cwd, folder)
+            except (ValueError, OSError) as exc:
+                return back("/settings", err=str(exc))
+            cache.pop("voices", None)
+            if root_changed:
+                root_changed(root)
+        return back("/settings", msg="Model folder saved. Existing files were left in place.")
 
     @app.post("/settings/models/{key}")
-    def install_model(key: str):
-        if not any(m["key"] == key and m["state"] == "missing" for m in model_files()):
+    def install_model(request: Request, key: str):
+        if not any(m["key"] == key and m["state"] == "missing" for m in model_files() or []):
             raise HTTPException(400, "Unknown or already installed model")
-        return start(
-            "mcg-produce",
-            ["models", "--download", key],
-            batch="",
-            label=f"Download {key}",
-            then="/settings",
-        )
+        inline = request.headers.get("accept") == "application/json"
+        try:
+            job = jobs.start(
+                "mcg-produce",
+                ["models", "--download", key],
+                label=f"Download {key}",
+                then="/settings",
+            )
+        except JobRefused as exc:
+            if inline:
+                raise HTTPException(409, str(exc)) from exc
+            return back("/settings", err=str(exc))
+        if inline:
+            return {"job": job.id}
+        return back("/settings", msg="Download started. Check again to refresh its status.")
 
     @app.get("/settings", response_class=HTMLResponse)
     def settings_page(request: Request):
@@ -496,12 +534,39 @@ def create_app(settings: Settings) -> FastAPI:
                 ]
 
         checks = make()
+        downloads = {
+            job.args[2]: job.id
+            for job in jobs.active()
+            if job.program == "mcg-produce"
+            and len(job.args) == 3
+            and job.args[:2] == ["models", "--download"]
+        }
+        models = model_files()
+        if models is not None:
+            groups = {m["group"] for m in models}
+            for check in checks:
+                name = check["name"]
+                if name.startswith("workflow ") and name.split()[1] in groups:
+                    check["detail"] = "See Local models above."
+                if name == "kokoro model" and "kokoro" in groups:
+                    check["detail"] = "See Local models above."
+            checks = [
+                c
+                for c in checks
+                if c["required"]
+                and not (
+                    c["name"] in {"kokoro model", "Kokoro runtime", "voice"}
+                    and "kokoro" not in groups
+                )
+            ]
         cache.pop("voices", None)
         code, styles_out = run_now("mcg-produce", ["styles"], settings.cwd)
         return page(
             request,
             "settings.html",
-            models=model_files(),
+            downloads=downloads,
+            model_folder=local_ai_dir(load_config(cwd=settings.cwd)),
+            models=models,
             checks=checks,
             providers=providers(),
             voices=voices(),

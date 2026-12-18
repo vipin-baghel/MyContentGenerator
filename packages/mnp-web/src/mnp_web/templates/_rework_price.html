@@ -1,0 +1,36 @@
+{# The price of a regeneration or an audit, from its pre-flight, and what it
+   checked: shared by review_regen.html and review_audit.html. #}
+{% set e = estimate %}
+{% set lo, hi = e.low or {}, e.high or {} %}
+{% set quoted = e.confirmation_uses or 'high' %}
+<section class="panel" aria-labelledby="price-h">
+  <h2 id="price-h">The price</h2>
+  <p class="price">{% if lo.usd == hi.usd %}<strong>{{ hi.usd | usd }}</strong>{% else %}<strong>{{ lo.usd | usd }} – {{ hi.usd | usd }}</strong>{% endif %}
+    <span class="meta">· {{ plural(hi.calls or 0, 'call') }} · about {{ hi.wall_clock or '—' }}</span></p>
+  <p>The confirmation quotes <strong>{{ review.usd | usd }}</strong>, the figure mnp-story's own prompt quotes.</p>
+  {% set partly = (hi.lines or []) | rejectattr('basis', 'undefined') | rejectattr('basis', 'equalto', 'measured') | list %}
+  {% if e.measured %}
+  <p class="ok">Measured on a real run with this backend, model and effort ({{ e.backend }} · {{ e.model or 'per-pass models' }} · effort {{ e.effort or 'default' }}){% if partly %}, except the passes named below{% endif %}.</p>
+  {% else %}
+  <p class="warn">Not measured on this configuration ({{ e.backend }} · {{ e.model or 'per-pass models' }} · effort {{ e.effort or 'default' }}): extrapolated. Treat it as a rough guide.</p>
+  {% endif %}
+  {% include "_unmeasured.html" %}
+  {% if pre.repairs and pre.repairs.worst_case_usd is defined and pre.repairs.worst_case_usd %}
+  <p class="warn-text">That is the price of one chapter, carrying the repairs an ordinary chapter makes. With every repair its own allowance permits taken, it comes to up to <strong>{{ pre.repairs.worst_case_usd | usd }}</strong> ({{ plural(pre.repairs.worst_case_calls or 0, 'call') }}): the ceiling is held to the price before the first call, and a chapter is not stopped halfway, so its repairs can spend past it.</p>
+  {% endif %}
+  {% if hi.lines %}
+  <details class="inline-block"><summary>By pass</summary>
+    <table class="compact-table"><thead><tr><th scope="col">Pass</th><th scope="col" class="num">Calls</th><th scope="col" class="num">Cost</th><th scope="col">Basis</th></tr></thead>
+    <tbody>{% for line in hi.lines %}<tr><td><code>{{ line['pass'] }}</code></td><td class="num">{{ line.calls }}</td><td class="num">{{ line.usd | usd }}</td><td>{{ line.basis or 'measured' }}</td></tr>{% endfor %}</tbody></table>
+  </details>
+  {% endif %}
+</section>
+
+<section class="panel" aria-labelledby="checks-h">
+  <h2 id="checks-h">What the pre-flight checked</h2>
+  <p>Passed: {% for c in pre.checks or [] %}<span class="tag st-passed">{{ c }}</span> {% endfor %}</p>
+  {% if pre.not_checked %}
+  <p>Not checked: {% for c in pre.not_checked %}<span class="tag">{{ c }}</span> {% endfor %}<br>
+    <span class="meta">A guard that did not run is neither a pass nor a failure.</span></p>
+  {% endif %}
+</section>

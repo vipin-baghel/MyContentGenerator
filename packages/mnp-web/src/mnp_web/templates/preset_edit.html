@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% block title %}{{ 'Preset ' ~ name if name else 'New preset' }}{% endblock %}
+{% block content %}
+<nav class="crumbs" aria-label="Breadcrumb"><a href="/presets">Presets</a> <span aria-hidden="true">›</span> {{ name or 'new' }}</nav>
+<h1>{% if name %}Preset <code>{{ name }}</code>{% else %}New preset{% endif %}</h1>
+<p class="lede">Every key <code>mnp-story --config</code> honours, typed like the flag it stands for. {% if editor.readers %}{{ editor.readers | join(', ') }} read the file{% else %}The CLI reads the file{% endif %}, so a preset shapes an outline, its live estimate and the full story alike; a key only some of them read says so. A key left empty is not written, so the CLI's default applies. On saving, <code>mnp-story</code> loads the file as a run would (<code>generate --dry-run --config</code>); a preset it refuses is not saved.</p>
+
+{% if problems %}
+<div class="banner problem" role="alert"><p><strong>Not saved.</strong></p><ul>{% for p in problems %}<li>{{ p }}</li>{% endfor %}</ul></div>
+{% endif %}
+
+<form class="story-form" method="post" action="{{ '/presets/' ~ name if name else '/presets' }}">
+  {% if not name %}
+  <div class="field">
+    <label for="f-name">Name <span class="req">required</span></label>
+    <input id="f-name" name="name" type="text" value="{{ values.get('name', '') }}" pattern="[a-z0-9][a-z0-9_\-]{0,39}" maxlength="40" required autocomplete="off">
+    <p class="help">Lowercase letters, digits, <code>_</code> and <code>-</code>. It names the file <code>&lt;name&gt;.yaml</code>.</p>
+  </div>
+  {% else %}
+  {# The file as this page opened it: saved over only if it has not changed since. #}
+  <input type="hidden" name="version" value="{{ version }}">
+  {% endif %}
+  {% for block, keys in editor.blocks() %}
+  <fieldset class="group">
+    <legend><code>{{ block }}</code></legend>
+    {% for key in keys %}{% set f = key.field %}{% include "_field.html" %}{% set note = editor.read_by_note(key) %}{% if note %}<p class="help meta read-by">{{ note }}</p>{% endif %}{% endfor %}
+  </fieldset>
+  {% endfor %}
+  {% if editor.unhonoured or editor.aliases %}
+  <section class="panel compact">
+    <h2>Keys not offered</h2>
+    {% if editor.unhonoured %}
+    <p>The CLI accepts these in a file, but nothing reads them, so a preset that set them would change nothing:</p>
+    <ul>{% for path, why in editor.unhonoured %}<li><code>{{ path }}</code> — {{ why }}</li>{% endfor %}</ul>
+    {% endif %}
+    {% if editor.aliases %}
+    <p>Also accepted in a file under another name, and not offered here — a file that sets both names to different values is refused:</p>
+    <ul>{% for path, canonical in editor.aliases %}<li><code>{{ path }}</code> — another name for <code>{{ canonical }}</code></li>{% endfor %}</ul>
+    {% endif %}
+  </section>
+  {% endif %}
+  <p class="help">A run started here always carries the ceiling set on its review page, which overrides <code>llm.max_cost</code>.</p>
+  <div class="actions">
+    <button type="submit" class="primary">Check and save</button>
+    <a href="/presets">Cancel</a>
+  </div>
+</form>
+{% endblock %}

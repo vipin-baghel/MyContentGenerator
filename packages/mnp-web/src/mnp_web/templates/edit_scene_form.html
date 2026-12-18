@@ -1,0 +1,99 @@
+{% extends "base.html" %}
+{# The page that adds a scene after another (`form.kind == 'insert'`) or says
+   who is in a scene and in which look (`'cast'`). A plain form: it answers with
+   the Edit screen, or with this page again saying why nothing was written and
+   keeping what was typed and chosen. #}
+{% set insert = form.kind == 'insert' %}
+{% set sid = form.scene.scene_id %}
+{% block title %}{{ 'Add a scene' if insert else 'Who is in scene ' ~ sid }} · {{ story.title }}{% endblock %}
+{% block content %}
+<nav class="crumbs" aria-label="Breadcrumb"><a href="{{ library_url | default('/') }}">Library</a> <span aria-hidden="true">›</span> <a href="{{ story_url(story.rel, part=part_no) }}"><code>{{ story.rel }}</code></a> <span aria-hidden="true">›</span> <a href="{{ edit_url(story.rel, part=part_no) }}#scene-{{ sid }}">Edit</a> <span aria-hidden="true">›</span> {{ 'Add a scene' if insert else 'Cast' }}</nav>
+<h1>{% if insert %}Add a scene after {{ sid }}{% else %}Who is in scene {{ sid }}{% endif %}</h1>
+{% if target.part %}<p class="lede">Part {{ target.part.number }} of {{ story.parts_total }}{% if form.chapter_id %} · <code>{{ form.chapter_id }}</code> {{ form.chapter_title }}{% endif %}</p>
+{% elif form.chapter_id %}<p class="lede"><code>{{ form.chapter_id }}</code> {{ form.chapter_title }}</p>{% endif %}
+
+{% if form.refusal and not form.chapter_id %}
+<section class="panel" aria-labelledby="refused-h">
+  <h2 id="refused-h">Not editable here</h2>
+  <p class="banner problem">{{ form.refusal }}</p>
+  {% if job %}<p><a href="/runs/{{ job.run_id }}">Follow run <code>{{ job.run_id }}</code></a>; edit once it has ended.</p>{% endif %}
+  <p><a href="{{ edit_url(story.rel, part=part_no) }}">Back to the Edit screen</a></p>
+</section>
+{% else %}
+
+{% if form.problem %}
+<div class="banner problem" role="alert">
+  <p>{{ form.problem }}</p>
+  {% if form.conflict %}<p>What you typed and chose is kept below. <a href="{{ edit_url(story.rel, part=part_no, action='scene/' ~ sid ~ '/' ~ form.kind) }}">Reload this page</a> to work against the current file — copy your text first.</p>{% endif %}
+  {% for name, length in form.too_long.items() %}
+  <p>The {{ 'narration' if name == 'narration' else 'image prompt' }} you sent was {{ plural(length, 'character') }}, far past what the contract allows, so it is not shown back.</p>
+  {% endfor %}
+</div>
+{% endif %}
+
+<section class="panel compact" aria-labelledby="context-h">
+  <h2 id="context-h">{{ 'The scene it follows' if insert else 'The scene' }}</h2>
+  <p><code>{{ sid }}</code>{% if form.scene.cast %} · In the scene: {{ form.scene.cast | join(', ') }}{% endif %}</p>
+  <p>{{ form.scene.narration }}</p>
+  <p class="meta"><span class="label">Image prompt</span> {{ form.scene.image_prompt }}</p>
+  {% if insert %}
+  {% if form.following %}<p class="meta">It goes between this scene and <code>{{ form.following.scene_id }}</code>: “{{ form.following.narration | truncate(160) }}”</p>
+  {% else %}<p class="meta">This is the last scene of {{ form.chapter_id }}: the new one ends the chapter, before its cliffhanger.</p>{% endif %}
+  {% endif %}
+</section>
+
+{% if form.refusal %}
+<p class="banner problem" role="alert">{{ form.refusal }}</p>
+<p><a href="{{ edit_url(story.rel, part=part_no) }}#scene-{{ sid }}">Back to the Edit screen</a></p>
+{% else %}
+{% set action = edit_url(story.rel, part=part_no, action='scene/' ~ sid ~ '/' ~ form.kind) %}
+<form class="story-form scene-form" method="post" action="{{ action }}">
+  <input type="hidden" name="fingerprint" value="{{ form.fingerprint }}">
+  {% if insert %}
+  <p>The new scene will be <strong><code>{{ form.new_id }}</code></strong>: the next letter of {{ sid[:4] }} that no scene of this story holds or has held, in any part, cut or kept. Scene ids are identities — every MP3, image and clip is keyed on one — so it is never reused, and the scene keeps it however the scenes around it move. It is drawn in the same beat as {{ sid }}, with no emphasis of its own.</p>
+  {% for name in ('narration', 'image_prompt') %}
+  {% set b = bounds[name] %}
+  {% set label = 'Narration' if name == 'narration' else 'Image prompt' %}
+  <div class="field">
+    <label for="{{ name }}-new">{{ label }}</label>
+    <textarea id="{{ name }}-new" name="{{ name }}" rows="{{ 4 if name == 'narration' else 3 }}" required{% if b.high %} maxlength="{{ b.high }}"{% endif %}>{{ form.value(name) }}</textarea>
+    <p class="help">{% if b.low and b.high %}{{ b.low }} to {{ b.high }} characters{% elif b.high %}At most {{ b.high }} characters{% endif %}, as the contract allows.{% if name == 'image_prompt' %} Its image is drawn from this, with the characters below; the narration is not.{% endif %}</p>
+  </div>
+  {% endfor %}
+  {% else %}
+  <input type="hidden" name="cast_sent" value="1">
+  <p>Tick who is in the scene and choose the look each is drawn in. Saving changes only this scene's cast and looks: its narration and image prompt stay as they are — if the prompt names someone you take out, edit it on the scene's card too. Once validated, its image is redrawn and its MP3 kept.</p>
+  {% endif %}
+
+  <fieldset class="cast-choices">
+    <legend>Who is in {{ 'the new scene' if insert else 'scene ' ~ sid }}{% if most_in_scene %} — at most {{ most_in_scene }}, as the contract allows{% endif %}</legend>
+    {% for c in form.choices %}
+    {% set cid = c.character_id %}
+    <div class="field cast-choice">
+      <label><input type="checkbox" name="cast" value="{{ cid }}"{% if c.checked %} checked{% endif %}> {{ c.name }} <span class="meta">{{ c.tier }}{% if c.role %} · {{ c.role }}{% endif %} · <code>{{ cid }}</code></span></label>
+      {% if c.options %}
+      <label class="look" for="look-{{ cid }}">Look</label>
+      <select id="look-{{ cid }}" name="looks">
+        {% if c.offer_none %}<option value="{{ cid }}="{% if not c.chosen %} selected{% endif %}>none named (production picks the look {{ form.chapter_id }} ends in)</option>{% endif %}
+        {% for o in c.options %}
+        <option value="{{ cid }}={{ o.variant_id }}"{% if o.variant_id == c.chosen %} selected{% endif %}>{{ o.variant_id }} — from {{ o.from_chapter }}{% if o.first %}, the blueprint's look{% elif o.delta %}: {{ o.delta | truncate(80) }}{% endif %}</option>
+        {% endfor %}
+      </select>
+      {% if c.source %}<span class="help">Shown chosen: {{ c.source }}.</span>{% endif %}
+      {% if c.later %}<p class="help">Not offered: {% for o in c.later %}{{ o.variant_id }}, which begins at {{ o.from_chapter }}{% if not loop.last %}; {% endif %}{% endfor %} — after {{ form.chapter_id }}, and the contract refuses a look before its chapter.</p>{% endif %}
+      {% else %}
+      <p class="help">No looks are recorded for {{ c.name }}{% if c.later %} begun by {{ form.chapter_id }}{% endif %}: production draws the appearance on their cast entry.</p>
+      {% endif %}
+    </div>
+    {% endfor %}
+  </fieldset>
+
+  <div class="actions">
+    <button type="submit" class="primary">{% if insert %}Add scene {{ form.new_id }}{% else %}Save who is in scene {{ sid }}{% endif %}</button>
+    <a class="button" href="{{ edit_url(story.rel, part=part_no) }}#scene-{{ sid }}">Back without saving</a>
+  </div>
+  <p class="meta">Nothing but <code>script.json</code> is written, and the bundle then needs validating before it can be produced: the Edit screen's <em>Validate</em>. Until then <em>Discard unvalidated edits</em> there puts back the validated copy.</p>
+</form>
+{% endif %}
+{% endif %}
+{% endblock %}

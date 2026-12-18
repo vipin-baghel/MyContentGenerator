@@ -1,0 +1,6 @@
+{# The one backend a run bills, as its pre-flight names it (`estimate.backend`),
+   described in mnp-story's own words (`providers --json`). Expects `estimate`
+   and `backend` (a programs.ProviderStatus, or none). A <dt>/<dd> pair. #}
+{% if estimate.backend %}
+<dt>Backend</dt><dd><code>{{ estimate.backend }}</code>{% if backend and backend.label %} — {{ backend.label }}{% endif %}. {% if backend and backend.bills %}It bills {{ backend.bills }}{% else %}It bills the account the <code>{{ estimate.backend }}</code> backend uses{% endif %}, and no other: a run uses one backend.{% if backend and backend.credentials %} {{ backend.credentials }}{% endif %}{% if backend and backend.state == 'missing' %} <span class="warn">mnp-story says it cannot use it now: {{ backend.detail }}.</span>{% endif %}</dd>
+{% endif %}

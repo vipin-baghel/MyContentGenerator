@@ -53,6 +53,7 @@ CANNED = {
         [
             dict(
                 key="voices",
+                required=True,
                 group="kokoro",
                 size=28214398,
                 state="missing",
@@ -237,3 +238,29 @@ def test_model_download(client, monkeypatch):
     assert client.post("/settings/models/unknown").status_code == 400
     assert client.post("/settings/models/voices").status_code == 303
     assert calls == [("mcg-produce", ["models", "--download", "voices"])]
+
+
+def test_inline_download(client, monkeypatch):
+    jobs = client.app.state.jobs
+    job = Job(id="abc123", program="mcg-produce", args=["models", "--download", "voices"])
+    headers = {"accept": "application/json"}
+
+    def start(*args, **kwargs):
+        jobs._save(job)
+        return job
+
+    monkeypatch.setattr(jobs, "start", start)
+    response = client.post("/settings/models/voices", headers=headers)
+    assert response.json() == {"job": job.id}
+    assert 'data-job="abc123"' in client.get("/settings").text
+    jobs.log_path(job.id).write_text("50% (500/1000 bytes)\n100% (1000/1000 bytes)\n")
+    job.status = "done"
+    jobs._save(job)
+    stream = client.get("/jobs/abc123/events").text
+    assert "50% (500/1000 bytes)" in stream
+    assert '"status": "done"' in stream
+    models = json.loads(CANNED["mcg-produce", "models"])
+    models[0]["state"] = "present"
+    monkeypatch.setitem(CANNED, ("mcg-produce", "models"), json.dumps(models))
+    updated = client.get("/settings").text
+    assert "Installed" in updated and "/settings/models/voices" not in updated

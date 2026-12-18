@@ -1,0 +1,77 @@
+{% extends "base.html" %}
+{# Re-run the consistency audit on one bundle (`mnp-story audit`, PRD 11.2):
+   every chapter, or the ones ticked. Submitting prices it with the free
+   pre-flight and opens the review; nothing is spent here. #}
+{% block title %}Re-run the audit · {{ story.title }}{% endblock %}
+{% block content %}
+<nav class="crumbs" aria-label="Breadcrumb"><a href="{{ library_url | default('/') }}">Library</a> <span aria-hidden="true">›</span> <a href="{{ story_url(story.rel, part=place.part) }}"><code>{{ story.rel }}</code></a> <span aria-hidden="true">›</span> Re-run the consistency audit</nav>
+<h1>Re-run the consistency audit</h1>
+<p class="lede">{% if place.part %}Part {{ place.part }} of {{ story.parts_total }} of {{ story.title }}.{% else %}{{ story.title }}{% endif %}</p>
+
+{% if problems %}
+<div class="banner problem" role="alert">
+  <p><strong>Nothing was started or spent.</strong></p>
+  <ul>{% for p in problems %}<li>{{ p }}</li>{% endfor %}</ul>
+</div>
+{% endif %}
+
+{% if story.kind == 'multipart' and story.parts %}
+<nav class="tabs parts" aria-label="Parts">
+  {% for p in story.parts %}
+  {% if p.bundle and p.bundle.loaded and p.status == 'written' %}
+  <a href="{{ audit_url(story.rel, part=p.number) }}"{% if p.number == place.part %} aria-current="page"{% endif %}>Part {{ p.number }}</a>
+  {% else %}
+  <span class="tab-off" title="{{ p.state_words }}">Part {{ p.number }}</span>
+  {% endif %}
+  {% endfor %}
+</nav>
+{% endif %}
+
+{% if job %}
+<section class="panel" aria-labelledby="busy-h">
+  <h2 id="busy-h">A run is going on this story</h2>
+  <p class="banner">Run <a href="/runs/{{ job.run_id }}"><code>{{ job.run_id }}</code></a> ({{ job.command }}) is {{ job.status }} on this story, so nothing is started here until it ends: an audit of prose that is still being written would read it half way.</p>
+  <p><a href="{{ back }}">Back to the story</a></p>
+</section>
+{% elif not offered or not bundle %}
+<section class="panel" aria-labelledby="none-h">
+  <h2 id="none-h">Nothing here to audit</h2>
+  <p>This story has no written bundle that reads.</p>
+  <p><a href="{{ back }}">Back to the story</a></p>
+</section>
+{% elif not cli %}
+<section class="panel" aria-labelledby="cli-h">
+  <h2 id="cli-h">mnp-story is not available</h2>
+  <p>An audit is priced and run by mnp-story, and this server cannot run one that has <code>audit --dry-run</code>: it is not installed beside this server or on PATH, or it is older than the pre-flight.</p>
+  <p><a href="{{ back }}">Back to the story</a></p>
+</section>
+{% else %}
+<section class="panel" aria-labelledby="how-h">
+  <h2 id="how-h">What it does</h2>
+  <ul>
+    <li>A model reads each chapter against the continuity record as it stood before that chapter, and the world's rules, and says what contradicts what. It is the one check that can tell you a line you rewrote contradicts something established chapters earlier; <em>Validate</em>, which is free, cannot.</li>
+    <li>It never regenerates and writes nothing: the bundle is left exactly as it is, and <code>validate</code> is still what re-stamps. What it finds is on its run's page, and the latest audit run from here is shown on the story's Continuity tab.</li>
+    <li>The deterministic gates are re-run first, for free, and reported beside it — not stamped.</li>
+  </ul>
+</section>
+
+<form class="panel" method="post" action="/story/{{ story.rel | urlencode }}/audit" aria-labelledby="which-h">
+  <h2 id="which-h">Which chapters</h2>
+  {% if place.part %}<input type="hidden" name="part" value="{{ place.part }}">{% endif %}
+  <label class="radio"><input type="radio" name="scope" value="all"{% if scope != 'chosen' %} checked{% endif %}> Every chapter of this {{ 'part' if place.part else 'story' }} ({{ bundle.chapter_ids | length }})</label>
+  <label class="radio"><input type="radio" name="scope" value="chosen"{% if scope == 'chosen' %} checked{% endif %}> Only the chapters ticked below — after editing one, audit just that one</label>
+  <fieldset class="chapters">
+    <legend class="visually-hidden">Chapters</legend>
+    {% for cid, title in bundle.chapters %}
+    <label class="check"><input type="checkbox" name="chapters" value="{{ cid }}"{% if cid in chosen %} checked{% endif %}> <code>{{ cid }}</code> {{ title }}</label>
+    {% endfor %}
+  </fieldset>
+  {% if backend_field %}{% include "_backend_field.html" %}{% endif %}
+  <div class="actions">
+    <button type="submit" class="primary">Review the price…</button>
+    <a href="{{ back }}">Back to the story</a>
+  </div>
+  <p class="help">Nothing is spent here: this runs mnp-story's free pre-flight (<code>audit --dry-run</code>), which finds the chapters it would read, prices them and runs the gates, and shows it all with the ceiling before you confirm.</p>
+</form>
+{% endif %}
+{% endblock %}

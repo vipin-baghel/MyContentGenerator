@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% block title %}Runs{% endblock %}
+{% block content %}
+<h1>Runs</h1>
+<p class="lede">Every run this server has started, newest first. A run is a process and a folder: closing the browser, or restarting the server, does not stop one.</p>
+{% if not ready %}
+<p class="banner problem">The run supervisor is not running, so the job index cannot be read.</p>
+{% else %}
+<nav class="tabs parts" aria-label="Filter by status">
+  <a href="/runs"{% if not status %} aria-current="page"{% endif %}>All</a>
+  {% for s in statuses %}<a href="/runs?status={{ s }}"{% if status == s %} aria-current="page"{% endif %}>{{ s | capitalize }}</a>{% endfor %}
+</nav>
+{% if not rows %}
+<section class="panel"><p>No runs{% if status %} {{ status }}{% endif %} yet. <a href="/new">Start a story</a>.</p></section>
+{% else %}
+{% if cut %}<p class="banner warn-box" role="status">Showing the newest {{ listed }} runs{% if status %} {{ status }}{% endif %}; older ones are not listed here, though each still has its page at <code>/runs/&lt;id&gt;</code>.</p>{% endif %}
+<div class="table-wrap">
+<table class="runs">
+  <thead><tr>
+    <th scope="col">Run</th><th scope="col">Status</th><th scope="col">Command</th><th scope="col">Story</th>
+    <th scope="col">Started</th><th scope="col">Duration</th><th scope="col">Verdict</th>
+  </tr></thead>
+  <tbody>
+  {% for r in rows %}{% set job = r.job %}
+    <tr>
+      <td><a href="/runs/{{ job.run_id }}"><code>{{ job.run_id }}</code></a>{% if job.resumes_run_id %}<div class="meta">resumes <code>{{ job.resumes_run_id }}</code></div>{% endif %}</td>
+      <td><span class="badge {{ {'succeeded': 'v-pass', 'failed': 'v-fail', 'interrupted': 'v-warn', 'stopped': 'v-warn', 'running': 'v-run'}.get(job.status, 'v-none') }}">{{ job.status | capitalize }}</span></td>
+      <td><code>{{ job.command }}</code></td>
+      <td>{% if r.story and r.story.rel and r.story.readable %}<a href="{{ story_url(r.story.rel) }}">{{ r.story.rel }}</a>{% elif r.story and r.story.rel %}<code>{{ r.story.rel }}</code>{% elif r.story %}<code>{{ r.story.path }}</code>{% else %}—{% endif %}</td>
+      <td class="dates">{{ (job.started_at or job.created_at) | stamp }}</td>
+      <td>{{ r.elapsed | duration }}{% if job.is_active and job.started_at %} <span class="meta">so far</span>{% endif %}</td>
+      <td>{% if job.verdict %}<span class="badge {{ job.verdict | verdict_class }}">{{ job.verdict | verdict_title }}</span>{% else %}—{% endif %}</td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% endif %}
+{% endif %}
+{% endblock %}

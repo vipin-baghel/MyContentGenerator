@@ -4,6 +4,7 @@ import hashlib
 import os
 import shutil
 import tempfile
+import time
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -11,6 +12,7 @@ import httpx
 
 from mcg_core.config import comfyui_dir, kokoro_dir
 from mcg_core.infra.errors import McgError
+from mcg_produce.comfyui.workflows import load_workflows
 
 Z = "https://huggingface.co/Comfy-Org/Z-Image-Turbo/resolve/main/split_files/"
 SD = "https://huggingface.co/gsdf/Counterfeit-V3.0/resolve/main/"
@@ -70,6 +72,8 @@ CATALOG = {
 
 
 def inventory(config):
+    workflow = load_workflows().get(config.comfyui.workflow)
+    images = {Path(name) for name in workflow.models} if workflow else set()
     for key, item in CATALOG.items():
         path = item.path(config)
         state = "missing"
@@ -80,7 +84,17 @@ def inventory(config):
                 else "size mismatch"
             )
         yield dict(
-            key=key, group=item.group, path=str(path), url=item.url, size=item.size, state=state
+            key=key,
+            group=item.group,
+            path=str(path),
+            url=item.url,
+            size=item.size,
+            state=state,
+            required=(
+                "reel" in config.content.formats
+                if item.group == "kokoro"
+                else Path(item.relative) in images
+            ),
         )
 
 
@@ -102,16 +116,18 @@ def download(config, key):
                 dir=path.parent, suffix=".part", delete=False
             ) as output:
                 temp = Path(output.name)
-                progress = 0
+                next_update = 0.0
                 for chunk in response.iter_bytes(1024 * 1024):
                     output.write(chunk)
                     digest.update(chunk)
                     if output.tell() > item.size:
                         raise McgError("Download larger than expected")
-                    percent = output.tell() * 100 // item.size
-                    if percent >= progress + 5:
-                        print(f"{percent}%", flush=True)
-                        progress = percent
+                    received = output.tell()
+                    now = time.monotonic()
+                    if now >= next_update or received == item.size:
+                        percent = received * 100 // item.size
+                        print(f"{percent}% ({received}/{item.size} bytes)", flush=True)
+                        next_update = now + 0.5
                 if output.tell() != item.size or (item.sha and digest.hexdigest() != item.sha):
                     raise McgError("Download failed size or SHA-256 validation")
         os.link(temp, path)

@@ -6,18 +6,18 @@
     <h1>{{ job.label or job.args[0] }}</h1>
     <div class="meta">
       <span class="pill st-{{ job.status }}" data-status>{{ job.status }}</span>
-      {% if job.batch %}<a href="/batch/{{ job.batch }}">{{ job.batch }}</a>{% endif %}
+      {% if job.batch %}<a href="{{ prefix }}/batch/{{ job.batch }}">{{ job.batch }}</a>{% endif %}
       <span class="small">started {{ job.started_at }}{% if job.finished_at %} · finished {{ job.finished_at }}{% endif %}</span>
     </div>
   </div>
   {% if job.active %}
-  <form method="post" action="/jobs/{{ job.id }}/stop" data-confirm="Stop this run?">
+  <form method="post" action="{{ prefix }}/jobs/{{ job.id }}/stop" data-confirm="Stop this run?">
     <button class="button danger" type="submit">Stop</button>
   </form>
   {% endif %}
 </div>
 <p class="hint">The same run from a terminal:</p>
 <pre class="cmd">{{ job.command_line }}</pre>
-<pre class="log" {% if job.active %}data-follow="{{ job.id }}" data-then="{{ job.then }}"{% endif %} data-log>{{ log }}</pre>
-{% if not job.active and job.then %}<p><a class="button primary" href="{{ job.then }}">Continue →</a></p>{% endif %}
+<pre class="log" {% if job.active %}data-root="{{ prefix }}" data-follow="{{ job.id }}" data-then="{{ prefix }}{{ job.then }}"{% endif %} data-log>{{ log }}</pre>
+{% if not job.active and job.then %}<p><a class="button primary" href="{{ prefix }}{{ job.then }}">Continue →</a></p>{% endif %}
 {% endblock %}

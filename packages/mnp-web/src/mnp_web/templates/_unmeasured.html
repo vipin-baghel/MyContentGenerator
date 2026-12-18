@@ -1,0 +1,10 @@
+{# The passes of a price no measured run has made, from each line's `basis`
+   in the CLI's own estimate (`estimate.py`: compaction derived from token
+   arithmetic, the reconciliation audit approximated by the audit call).
+   Shared by every page that shows a price — the live estimate and both
+   reviews — so a figure with such lines is never called measured whole.
+   `hi` is the end quoted. #}
+{% set unmeasured = (hi.lines or []) | rejectattr('basis', 'undefined') | rejectattr('basis', 'equalto', 'measured') | list %}
+{% if unmeasured %}
+<p class="help unmeasured">Includes passes no measured run has made: {% for l in unmeasured %}{{ l['pass'] | replace('_', ' ') }} ({{ plural(l.calls, 'call') }}, {{ {'derived': 'derived from token arithmetic', 'approximated': 'approximated by the measured audit call'}.get(l.basis, l.basis) }}){{ '; ' if not loop.last }}{% endfor %}.</p>
+{% endif %}

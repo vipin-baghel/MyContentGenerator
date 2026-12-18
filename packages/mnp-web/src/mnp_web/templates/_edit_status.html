@@ -1,0 +1,57 @@
+{# The Edit screen's status: whether script.json is what was last validated, the
+   Validate, Discard and Restore actions, and the fingerprint every form sends
+   (#edit-fingerprint, included by HTMX; the Validate, Discard and Restore forms
+   carry their own copy). A save answers with this block out of band, so the
+   banner counts the edit and every form carries the new fingerprint. #}
+<section id="edit-status" class="edit-status{% if status.edited %} is-edited{% endif %}" aria-labelledby="edit-status-h"{% if status.oob %} hx-swap-oob="true"{% endif %}>
+  <h2 id="edit-status-h" class="visually-hidden">Validation</h2>
+  <input type="hidden" id="edit-fingerprint" name="fingerprint" value="{{ status.fingerprint }}">
+  {% if status.problem %}<p class="banner problem" role="alert">{{ status.problem }}</p>{% endif %}
+  {% if status.edited %}
+  <p class="banner warn-box" role="status"><strong>{{ status.summary }} — the bundle cannot be produced until it is validated.</strong> mnp-produce refuses a bundle whose script is no longer what its stamp describes.</p>
+  {% elif status.stamp_problem %}
+  <p class="banner warn-box" role="status">{{ status.stamp_problem }}, so the bundle cannot be produced until it is validated: <code>{{ status.command }}</code>, or Validate below.{% if status.stamp_note %} {{ status.stamp_note }}{% endif %}</p>
+  {% elif status.producible %}
+  <p class="banner">script.json is what was last validated ({{ status.validated_at | when }}: {{ status.verdict | verdict_title }}), so the bundle can be produced as it stands. Each scene saves on its own; after an edit it needs validating again before it can be produced.</p>
+  {% else %}
+  <p class="banner warn-box" role="status">script.json is what was last validated ({{ status.validated_at | when }}: {{ status.verdict | verdict_title }}). That stamp is not one mnp-produce takes: fix what the gate report names — here, or by hand — and validate.</p>
+  {% endif %}
+  {% if status.behind and not status.edited %}
+  <p class="banner warn-box" role="status">The parts before this one have changed since it was validated — a scene was cut or added — so a promised answer it cites may no longer exist. Its stamp still says {{ status.verdict | verdict_title }}; only validating it again says whether that still holds.</p>
+  {% endif %}
+  <div class="actions">
+    {% if status.can_validate %}
+    <form method="post" action="{{ edit_url(story.rel, part=part_no, action='validate') }}">
+      <input type="hidden" name="fingerprint" value="{{ status.fingerprint }}">
+      <button type="submit" class="{{ 'primary' if status.edited or status.stamp_problem or status.behind else 'secondary' }}">{{ 'Validate' if status.edited or status.stamp_problem or status.behind else 'Validate again' }}</button>
+    </form>
+    {% else %}
+    <p class="meta warn-text">mnp-story is not installed beside this server, so nothing can be validated from this screen: an edit made here leaves the bundle unproducible until it is validated where mnp-story is installed (<code>{{ status.command }}</code>). Discard still works.</p>
+    {% endif %}
+    {% if status.undo %}
+    <details class="stop">
+      <summary class="button danger">Discard unvalidated edits…</summary>
+      <p>This puts back script.json as it was last validated, from the copy kept before the first edit, and loses every edit since. The bundle is then exactly what was stamped{% if status.verdict in ('pass', 'pass_with_warnings') %}, so it needs no re-validation{% endif %}.</p>
+      <form method="post" action="{{ edit_url(story.rel, part=part_no, action='discard') }}">
+        <input type="hidden" name="fingerprint" value="{{ status.fingerprint }}">
+        <input type="hidden" name="confirm" value="yes">
+        <button type="submit" class="danger">Yes, discard them</button>
+      </form>
+    </details>
+    {% elif status.edited %}
+    <p class="meta">No copy of the validated script.json is kept here to go back to: these edits were made outside this screen. Validate them, or restore the file by hand.</p>
+    {% endif %}
+    {% if status.previous and not status.edited %}
+    <details class="stop"{% if status.verdict == 'fail' %} open{% endif %}>
+      <summary class="button{% if status.verdict == 'fail' %} danger{% endif %}">Restore the version from before the last edits…</summary>
+      <p>{% if status.verdict == 'fail' %}The last validation stamped this script <em>fail</em>, with the edits in it, so there is nothing to discard. {% endif %}The script from before the last edits is kept in <code>.work/edits/{{ status.previous }}</code>{% if status.previous_at %} (kept {{ status.previous_at | when }}){% endif %}. Restoring it replaces script.json — a cut scene comes back — and the bundle then needs validating before it can be produced. The script it replaces is kept too, so Discard undoes the restore.</p>
+      <form method="post" action="{{ edit_url(story.rel, part=part_no, action='restore') }}">
+        <input type="hidden" name="fingerprint" value="{{ status.fingerprint }}">
+        <input type="hidden" name="confirm" value="yes">
+        <button type="submit"{% if status.verdict == 'fail' %} class="primary"{% endif %}>Yes, restore it</button>
+      </form>
+    </details>
+    {% endif %}
+  </div>
+  <p class="meta names">{% if status.names_configured %}Validate checks names against the protected-names list configured for this server.{% else %}No protected-names list is configured for this server (<code>mnp-web serve --protected-names</code>, or <code>MNP_PROTECTED_NAMES</code>). mnp-story looks for one from the folder the server was started in; if it finds none, Validate reports the name check as not run, and a clean verdict is at best pass with warnings.{% endif %}</p>
+</section>

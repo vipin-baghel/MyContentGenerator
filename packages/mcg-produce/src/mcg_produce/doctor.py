@@ -47,7 +47,7 @@ def run_checks(config: Config) -> list[Check]:
             f"answering at {server.base_url}"
             if up
             else (
-                "not running; will be started from C:\\AI when needed"
+                f"not running; will be started from {root} when needed"
                 if config.comfyui.autostart
                 else "not running, and comfyui.autostart is off"
             ),
