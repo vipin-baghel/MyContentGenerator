@@ -8,6 +8,7 @@ at its path under C:\\AI; nothing is ever downloaded or created there.
 from __future__ import annotations
 
 from dataclasses import dataclass
+from importlib.util import find_spec
 
 from mcg_core import layout
 from mcg_core.config import Config, comfyui_dir, kokoro_dir
@@ -75,6 +76,17 @@ def run_checks(config: Config) -> list[Check]:
             )
         )
 
+    runtime = all(find_spec(module) is not None for module in ("kokoro_onnx", "onnxruntime"))
+    checks.append(
+        Check(
+            "Kokoro runtime",
+            runtime,
+            "installed"
+            if runtime
+            else "Narration needs kokoro-onnx and ONNX Runtime. "
+            "Reinstall mcg-produce in the project's Python 3.13 environment.",
+        )
+    )
     directory = kokoro_dir(config)
     problem = model_problem(directory)
     checks.append(Check("kokoro model", problem is None, problem or str(directory)))

@@ -167,11 +167,28 @@ def cmd_styles(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_models(args):
+    from mcg_produce.models import download, inventory
+
+    config = _config(args)
+    if args.download:
+        download(config, args.download)
+    else:
+        print(json.dumps(list(inventory(config))))
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="mcg-produce", description=__doc__.split("\n\n")[0])
     parser.add_argument("--config")
     parser.add_argument("--log-level", default="WARNING")
     sub = parser.add_subparsers(dest="command", required=True)
+
+    from mcg_produce.models import CATALOG
+
+    p = sub.add_parser("models", help="list bundled model files or download a missing file")
+    p.add_argument("--download", choices=sorted(CATALOG))
+    p.set_defaults(func=cmd_models)
 
     p = sub.add_parser("run", help="make every planned piece's post and reel, and export")
     p.add_argument("--batch", required=True)

@@ -1,7 +1,7 @@
 """Voice: Kokoro-82M on ONNX Runtime, read in place from C:\\AI\\kokoro. PRD 8.1.
 
-The model files are opened read-only where they are; this project never
-downloads, copies or moves them (PRD 2.3). One engine per process, used
+The model files are opened read-only where they are; Settings can download
+missing files. One engine per process, used
 from one thread at a time (a lock), since a reel's beats are short and
 synthesis runs on the CPU in parallel with the GPU's image work anyway.
 
@@ -53,7 +53,7 @@ def model_problem(directory: Path) -> str | None:
     if missing:
         return (
             f"Kokoro's model files are not in {directory} (missing {', '.join(missing)}); set "
-            "paths.kokoro_dir — this project never downloads them"
+            "paths.kokoro_dir — download missing files from Settings"
         )
     return None
 

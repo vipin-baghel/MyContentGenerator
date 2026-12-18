@@ -3,9 +3,26 @@
 {% block content %}
 <h1>Settings</h1>
 <section class="panel">
+  <h2>Local models</h2>
+  <p>Choose one image workflow and download its missing files. Reels with narration also need both Kokoro files. ComfyUI Portable requires a separate installation.</p>
+  <p class="hint">Detection checks file sizes. Existing files are never replaced. <a href="/settings">Check again</a></p>
+  <table class="table">
+  {% for m in models %}
+    <tr><td>{{ m.group }}<br><a href="{{ m.url }}" target="_blank" rel="noopener noreferrer">Source</a></td>
+    <td class="small" style="overflow-wrap:anywhere">{{ m.path }}<br>{{ m.size|filesizeformat }}</td>
+    <td>{{ m.state }}
+    {% if m.state == "missing" %}
+    <form method="post" action="/settings/models/{{ m.key }}">
+      <button class="button" type="submit">Download {{ m.size|filesizeformat }}</button>
+    </form>
+    {% endif %}</td></tr>
+  {% else %}<tr><td>Could not read model inventory. Run mcg-produce models for details.</td></tr>{% endfor %}
+  </table>
+</section>
+<section class="panel">
   <h2>This machine</h2>
   <p class="hint">From <code>mcg-produce doctor</code>. ComfyUI and Kokoro are used where they are in <code>C:\AI</code>;
-    nothing there is copied, moved or changed.</p>
+    only explicit model downloads add files.</p>
   <table class="table">
     {% for c in checks %}
     <tr><td><span class="pill {{ 'st-done' if c.ok else ('st-failed' if c.required else 'st-lost') }}">{{ 'ok' if c.ok else ('missing' if c.required else 'optional') }}</span></td>

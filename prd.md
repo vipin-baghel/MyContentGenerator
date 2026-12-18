@@ -4,9 +4,9 @@
 **Project name:** `MyContentGenerator`
 **Package prefix:** `mcg`
 **Sibling project:** [MyManhuaGenerator](../MyManhuaGenerator/prd.md): same architecture, same operator, same machine
-**Revision:** 2026-10-27 (rev. 3: operator answers to Q1–Q4 applied: models may be added to `C:\AI`, voice confirmed, reels capped under 60 s, reel motion is Ken Burns only)
-**Status:** M0 measured; M1 (`mcg-content`), M2 (posts) and M3 (reels) and M4 (the web module, §12) built and run end to end on this machine. Not built: `mcg-produce models` (§2.4), carousel polish, music bed and word-level captions (M5).
-**Target environment:** Windows 11, Python 3.12+ (3.14 on this machine), FFmpeg 6.0+ (9.0.2 here), NVIDIA GPU (RTX 3050 Laptop, **4 GB VRAM**, here), CLI + local web UI
+**Revision:** 2026-12-18 (rev. 4) - Python 3.13, Codex and local model management
+**Status:** Planning, posts, reels, web UI and per-file downloads are implemented. Production requires separately installed ComfyUI and model files. M0 measurements are historical. See [README](README.md) and [usage guide](USAGE.md) for current operation.
+**Target environment:** Windows 11, Python 3.13.x in `.venv`, FFmpeg 6.0+ (9.0.2 here), NVIDIA GPU (RTX 3050 Laptop, **4 GB VRAM**, here), CLI + local web UI
 
 ---
 
@@ -24,18 +24,18 @@ The quotes come from one of two places, chosen per batch:
 | Mode | Name | What the operator does |
 | --- | --- | --- |
 | **A** | **Provided** | Types or pastes the exact quotes or phrases to use. The text is locked: it appears in the image, the reel's on-screen text and the voiceover word for word. |
-| **B** | **Suggested** | Gives a theme, a tone and a count. Claude or Antigravity writes candidate quotes. The operator picks, and may edit, the ones to produce. Picked text is then locked exactly as in Mode A. |
+| **B** | **Suggested** | Gives a theme, a tone and a count. Codex, Claude or Antigravity writes candidate quotes. The operator picks, and may edit, the ones to produce. Picked text is then locked exactly as in Mode A. |
 
 The whole pipeline runs on the operator's own machine:
 
 | Job | Tool | Where it lives | Billing |
 | --- | --- | --- | --- |
-| Quote suggestions, captions, reel scripts, image prompts | **Claude Code CLI** (`claude`) or **Antigravity CLI** (`agy`) | on `PATH` | The operator's existing login. No API key. |
+| Quote suggestions, captions, reel scripts, image prompts | **Codex CLI** (`codex`), **Claude Code CLI** (`claude`) or **Antigravity CLI** (`agy`) | on `PATH` | The operator's existing login. No API key. |
 | Voiceover | **Kokoro-82M** (ONNX) | `C:\AI\kokoro` | Free, local |
 | Images and reel visuals | **ComfyUI** (portable) | `C:\AI\comfyui` | Free, local |
 | Typography, assembly, encoding | Pillow + **FFmpeg** | this repo / `PATH` | Free, local |
 
-**C:\AI is used in place.** Nothing in this project copies, moves, renames, deletes or reconfigures anything under `C:\AI`. The one write it may make there is **adding** new model files, and only when the operator runs `mcg-produce models add` (§2.3, §2.4).
+**Shared assets.** Production reads models in place. Only explicit downloads add missing files (section 2.4).
 
 ```
 $ mcg-content suggest --theme "discipline over motivation" --tone stoic --count 12 \
@@ -81,7 +81,7 @@ Generic automation has its own failures, and this PRD treats them as requirement
 | G1 | Quote to upload-ready post and reel with no manual editing | Zero manual steps after the quote is chosen, in the default path |
 | G2 | Exact wording | 100% of locked quotes appear character-for-character in the post image text, reel on-screen text and reel voiceover script. This is a deterministic gate (§6.7) |
 | G3 | Both quote sources | Mode A (provided) and Mode B (suggested, then selected) both reach production through the same contract |
-| G4 | Local and free past the LLM | Images, voice and video need no network and no paid API. The LLM bills only the operator's Claude Code or Antigravity login |
+| G4 | Local and free past the LLM | Images, voice and video need no network and no paid API. The LLM bills only the operator's Codex, Claude Code or Antigravity login |
 | G5 | Instagram-native output | Posts at 4:5 (1080×1350) by default, reels at 9:16 (1080×1920, H.264/AAC, 30 fps, -14 LUFS), text inside the platform's safe zones |
 | G6 | Legible text | Every text block passes the contrast check (§7.3) and fits its box at or above the minimum font size |
 | G7 | Variety across the account | No quote is produced twice unless the operator asks. No two pieces in a batch share a visual style preset unless the batch has fewer presets than pieces (§6.6) |
@@ -112,16 +112,17 @@ The same solo operator as MyManhuaGenerator. They run the system on their own wo
 
 | Requirement | Needed by | Notes |
 | --- | --- | --- |
-| Python 3.12+ | all | 3.14 on this machine. Kokoro runs through `kokoro-onnx`, which needs no torch and works on 3.14 |
+| Python 3.13.x | all | Use a project-local `.venv`. Kokoro uses `kokoro-onnx` and ONNX Runtime. |
+| Codex CLI (`codex`) | `mcg-content` | Optional writer. Sign in with `codex login`. Windows prefers the native VS Code executable over an npm wrapper. |
 | Claude Code CLI (`claude`) | `mcg-content` | Default LLM backend. Installed and logged in. On `PATH`, or `CLAUDE_BINARY`. 2.1.282 here |
 | Antigravity CLI (`agy`) | `mcg-content` | Alternate backend. Installed and signed in. On `PATH`, or `ANTIGRAVITY_BINARY`. 1.4.4 here |
-| ComfyUI portable | `mcg-produce` | `C:\AI\comfyui\ComfyUI_windows_portable` (v0.42.1). Started by this project if not already running (§7.1) |
+| ComfyUI portable | `mcg-produce` | `C:\AI\comfyui\ComfyUI_windows_portable` (installed separately). Started by this project if not already running (§7.1) |
 | Kokoro model files | `mcg-produce` | `C:\AI\kokoro\kokoro-v1.0.onnx`, `C:\AI\kokoro\voices-v1.0.bin` |
 | FFmpeg / FFprobe with libass | `mcg-produce` | On `PATH`, or `FFMPEG_BINARY` / `FFPROBE_BINARY`. The gyan.dev full build here includes libass |
 | NVIDIA GPU | `mcg-produce` | 4 GB VRAM is the design floor. Every default must fit it (§13.1) |
 | Disk | `mcg-produce` | ~200 MB per batch of 8 pieces with work files kept. Negligible beside the Manhwa project |
 
-`mcg-produce doctor` checks every row above in one command: free, no network, no generation. It also checks every model file the configured workflows name and reports each one as present or missing, with its expected path under `C:\AI`.
+Use `mcg-content providers` for writer discovery and `mcg-produce doctor` for media checks. CLI discovery does not verify login. Unused workflows can be missing. Python 3.13.x is pinned in `.python-version` and project metadata. Keep the base interpreter that supplies `.venv`, including `.runtime/python313` when used. ComfyUI uses its own embedded Python.
 
 ### 2.2 Python packages
 
@@ -129,7 +130,7 @@ Declared per package (§4.3), so the content half installs without the media sta
 
 ```
 mcg-core        pydantic>=2.6, PyYAML>=6.0, tenacity>=8.2, httpx>=0.27, rich>=13.7, typer>=0.12
-mcg-content     mcg-core                         # no SDK: both backends are CLIs
+mcg-content     mcg-core                         # no SDK: all writers use CLIs
 mcg-produce     mcg-core, pillow>=10.2, kokoro-onnx>=0.4, soundfile>=0.12, numpy>=1.26,
                 websocket-client>=1.7            # ComfyUI's /ws, for SaveImageWebsocket
 mcg-web         mcg-core, fastapi, uvicorn, jinja2, sse-starlette   # as mnp-web
@@ -141,38 +142,29 @@ dev             pytest, pytest-mock, ruff, import-linter, httpx2
 ComfyUI and Kokoro are shared with MyManhuaGenerator and live at `C:\AI`. This project **uses them where they are**:
 
 1. **Never copy, move, rename or delete** anything under `C:\AI`. There is no `comfyui-install` and no `kokoro-download` command, unlike `mnp-produce`, and ComfyUI's and Kokoro's existing files are never replaced or updated.
-2. **Add, never alter, and only on request.** New model files may be added to the existing ComfyUI install (operator decision Q4, 2026-10-27), through `mcg-produce models add` only (§2.4). A production run never downloads. If a workflow needs a model that is not there, `doctor` and the failing command name the file, its folder, and the `models add` command that fetches it, and stop.
+2. **Add files only on request.** Settings and the CLI can download missing ComfyUI and Kokoro weights. Production never initiates downloads.
 3. **Read Kokoro's files in place.** `kokoro-onnx` opens `C:\AI\kokoro\*.onnx|.bin` read-only.
-4. **Leave ComfyUI's own output folder alone.** Generated images come back over the websocket through the `SaveImageWebsocket` node, which is already in `custom_nodes`, or through `PreviewImage`'s temp folder as a fallback. They are written only into this project's batch folder. Nothing accumulates in `C:\AI\...\ComfyUI\output`.
+4. **Leave ComfyUI's own output folder alone.** Generated images come back over the websocket through the `SaveImageWebsocket` node, which must be available in `custom_nodes`, or through `PreviewImage`'s temp folder as a fallback. They are written only into this project's batch folder. Nothing accumulates in `C:\AI\...\ComfyUI\output`.
 5. **Unavoidable writes are named and contained.** Uploading an input image to ComfyUI writes it into ComfyUI's `input/` folder. Only image-to-image does this (P1), and it uploads only into `input/mcg/`. The managed server's log goes to this project's workspace (`.mcg/comfyui.log`), not into `C:\AI`.
 6. **Never stop a ComfyUI this project did not start.** If something already answers on the configured port (MyManhuaGenerator's managed server, or the operator's own), it is reused and left running.
 
 The paths are configuration, not code (§3.2). `C:\AI` is the default for `local_ai_dir`, and the ComfyUI and Kokoro paths derive from it.
 
-### 2.4 Adding models to `C:\AI` (`mcg-produce models`)
+### 2.4 Local models
 
-Approved by the operator (Q4). Optional models are described in a manifest shipped with the package, `mcg_produce/models.yaml`. Each entry lists its files, each file's URL, its published SHA-256 and size, the `ComfyUI\models\<subfolder>` it belongs in, and its licence.
+`mcg-produce models` returns JSON with each file's key, group, URL, target path, byte count and state. **Settings > Local models** displays the inventory. **Check again** refreshes it. Inventory checks size. A size mismatch requires manual review.
 
-```
-mcg-produce models list            # every manifest entry: installed | partial | missing, size, licence
-mcg-produce models add <id> [--yes]
-mcg-produce models verify [<id>]   # re-hash installed files against the manifest; read-only
-```
-
-Rules for `models add`:
-
-- **Shows before it writes.** It prints every file and folder it will create under `C:\AI` and the total download size, and asks for confirmation (`--yes` skips the prompt). The web's Settings screen has the same review.
-- **Never overwrites.** A file already at the target path is hashed. If it matches, it is skipped. If it differs, it is left untouched and reported, and that entry stops.
-- **Atomic and resumable.** Each file downloads to `<target>.mcg-part` beside its destination, is checked against its SHA-256, then renamed into place. An interrupted download resumes. A hash mismatch deletes only its own `.mcg-part` file.
-- **Model files only.** No v1 entry needs a custom node, so `models add` writes nothing outside `ComfyUI\models\`. It never touches `custom_nodes\` or ComfyUI's embedded Python, which MyManhuaGenerator shares.
-- **Recorded.** Every file and folder added is appended to `.mcg/models_added.jsonl` (path, hash, entry, date), so the operator can see exactly what this project put into `C:\AI`. No uninstall command exists. Removing a model is the operator's job, by hand.
-
-Candidate manifest entries for v1 (exact files, quantisations and hashes are fixed in M0, §16):
-
-| Entry | Purpose | Folder(s) |
+| Group | Download keys | Approximate total |
 | --- | --- | --- |
-| `upscale_4x` | A 4× ESRGAN-family upscaler, so the ~912 px renders become sharper 1080 px output than Lanczos gives | `upscale_models` |
-| `photoreal_sd15` | A photoreal SD1.5 checkpoint as a light fallback to Z-Image Turbo | `checkpoints` |
+| Z-Image Turbo (default) | `zimage`, `qwen`, `vae` | 12.17 GB |
+| SD 1.5 (alternative) | `counterfeit` | 2.13 GB |
+| Kokoro narration | `kokoro`, `voices` | 354 MB |
+
+Select **Download** for a missing file or run `mcg-produce models --download voices` with the desired key. The UI submits one production job at a time. Follow progress under **Runs**.
+
+The fixed catalog in `mcg_produce/models.py` determines sources and destinations. The downloader checks disk space, stages a temporary file, checks byte count for every file and validates SHA-256 for image weights. It publishes the file without replacing existing targets. Image weights go under `ComfyUI/models` in the portable install and voice files in the configured Kokoro directory.
+
+Install ComfyUI Portable and the required websocket node separately. Re-hashing existing files and a persistent installation ledger remain future enhancements.
 
 ---
 
@@ -183,6 +175,7 @@ Precedence, highest first: CLI flags, then the `--config` file, then the package
 ### 3.1 Environment — `.env`
 
 ```ini
+CODEX_BINARY=                  # optional executable override
 CLAUDE_BINARY=                 # when claude is not on PATH
 ANTIGRAVITY_BINARY=            # when agy is not on PATH
 MCG_LOCAL_AI_DIR=C:\AI         # the shared local AI folder; default C:\AI
@@ -193,11 +186,15 @@ FFPROBE_BINARY=
 
 **One run, one way to pay.** As in MyManhuaGenerator (its PRD §3.1), the `claude` child runs with `ANTHROPIC_API_KEY`, `ANTHROPIC_AUTH_TOKEN` and `ANTHROPIC_BASE_URL` withheld, and the `agy` child with `GEMINI_API_KEY` and `GOOGLE_API_KEY` withheld. A run bills only the login of the backend it names.
 
-### 3.2 Defaults — `config/defaults.yaml`
+**Codex.** Select `codex_cli` for `suggest`, `more` and `plan`. The provider uses `codex exec` in an ephemeral session with a read-only sandbox, temporary working directory and JSON output schema. It ignores user configuration and removes `OPENAI_API_KEY` and `CODEX_API_KEY` from the child environment. `codex-default` uses the CLI default, as do inherited Claude or Gemini model names. Use `--model` to request a specific Codex model.
+
+### 3.2 Defaults and overrides
+
+Defaults live in `mcg_core/config.py`. Copy `config/mcg.example.yaml` to `config/mcg.yaml` for local overrides.
 
 ```yaml
 llm:                                     # mcg-content
-  provider: claude_cli                   # claude_cli | antigravity_cli; --provider
+  provider: claude_cli                   # claude_cli | antigravity_cli | codex_cli; --provider
   model: claude-sonnet-5-5               # --model; on agy, a Claude id means gemini-3.8-flash-<effort>:
                                          # agy 1.4.4 names the effort in the model id and refuses --effort
   effort: medium                         # low | medium | high | xhigh | max; always pinned
@@ -344,7 +341,7 @@ Stages 2 and 3 run concurrently. The GPU does images while the CPU does voice. C
 As in MyManhuaGenerator, **`mcg_content` and `mcg_produce` never import each other**. `.importlinter` enforces this and `scripts/check.sh` runs it. They communicate only through `piece.json`.
 
 - `mcg-content` carries no media dependency and runs with no FFmpeg, ComfyUI or Kokoro present.
-- `mcg-produce` carries no LLM code and runs with no `claude` or `agy` present. Everything production needs (every word on screen, every VO line, every prompt) is in `piece.json`.
+- `mcg-produce` carries no LLM code and runs with no `codex`, `claude` or `agy` present. Everything production needs (every word on screen, every VO line, every prompt) is in `piece.json`.
 - `mcg_web` imports `mcg_core` and neither half. It runs both as subprocesses.
 - Shared code lives in `mcg_core`.
 
@@ -355,7 +352,7 @@ The boundary is also the **review point**. After `plan`, the operator can read e
 ```
 packages/mcg-core/      models (piece.json, batch, history), infra (env, retry, redaction,
                         hashing, files, events), paths (C:\AI resolution)
-packages/mcg-content/   providers/llm (claude_cli, antigravity_cli), suggest, select,
+packages/mcg-content/   providers/llm (claude_cli, antigravity_cli, codex_cli), suggest, select,
                         plan, gates, history, CLI
 packages/mcg-produce/   comfyui (client, managed server, workflows/), tts (kokoro),
                         typography, post, reel (timeline, kenburns, captions, mix),
@@ -373,7 +370,7 @@ The code is **copied and adapted, not imported across repositories**. The two pr
 | `mnp_story.providers.llm.claude_cli`, `antigravity_cli`, `base`, `readiness` | `mcg_content.providers.llm` | Same isolation: empty temp dir, no tools, no MCP, schema-constrained output, credentials withheld |
 | `mnp_core.infra` (retry, redaction, env, files, hashing, costs) | `mcg_core.infra` | Cost tracking becomes token/call accounting. Every backend is login-billed |
 | `mnp_produce.providers.tts.kokoro` | `mcg_produce.tts.kokoro` | Download command removed. Model dir defaults to `C:\AI\kokoro` |
-| `mnp_produce.providers.image.comfyui`, `comfyui_setup.ManagedServer`, `downloads` | `mcg_produce.comfyui`, `mcg_produce.models` | ComfyUI installer removed. The verified-download code is kept for `models add` (§2.4). Graph-in-code becomes workflow templates (§7.2). Websocket output. Log moved out of `C:\AI` |
+| `mnp_produce.providers.image.comfyui`, `comfyui_setup.ManagedServer`, `downloads` | `mcg_produce.comfyui`, `mcg_produce.models` | ComfyUI installer removed. The verified-download code is kept for the model downloader (§2.4). Graph-in-code becomes workflow templates (§7.2). Websocket output. Log moved out of `C:\AI` |
 | `mnp_produce.media.kenburns`, `probe` | `mcg_produce.reel` | Vertical frame, shorter moves |
 | `mnp_web` run backend (jobs, supervisor, SSE, redaction, frame guard) | `mcg_web` | New screens (§12) |
 
@@ -397,7 +394,7 @@ class LLMProvider(Protocol):
 
 class ImageWorkflow(Protocol):
     id: str
-    models: list[ModelFile]  # checked by doctor; fetched only by `models add`
+    models: list[ModelFile]  # checked by doctor; fetched only by the model downloader
     max_reference_images: int  # 0 for text-to-image only
 
     def render(
@@ -431,7 +428,7 @@ class TTSProvider(Protocol):
 
 ```
 MyContentGenerator/
-├── config/            defaults.yaml, styles/*.yaml, palettes.yaml, fonts/
+├── config/            mcg.example.yaml, mcg.yaml, styles/*.yaml, fonts/
 ├── batches/           one folder per batch (gitignored)
 │   └── 2026-w44-discipline/
 │       ├── batch.json            mode, theme, tone, formats, backend, created_at
@@ -757,7 +754,7 @@ mcg-produce run   --batch <b> --piece p01                    # rebuild after han
 
 ## 10. Cost & Usage Accounting
 
-Everything except the LLM is free. The LLM backends are **login-billed**: Claude Code against the operator's Claude plan, and agy against their Antigravity plan. Neither reports a dollar price per call to this project. Each LLM call therefore records tokens in and out, model, latency and backend into the batch's `run_summary.json`, and `show --what usage` totals them, so the operator can see how much of their plan a batch uses. There is no `--max-cost` (nothing is pay-as-you-go). There is `--max-calls` (default 60 per command) as a runaway guard.
+Codex, Claude Code and Antigravity use the selected CLI account. Calls record usage in `usage.jsonl`. Review totals with `mcg-content show <batch> --what usage`. Codex records token counts when available and marks cost information as partial. The `llm.max_calls` limit defaults to 60 per command.
 
 Expected call counts: `suggest` 1, `more` 1, `plan` 1 per piece plus ≤ 2 repairs. A typical 7-piece week is about 10–20 calls.
 
@@ -786,10 +783,9 @@ mcg-produce run     --batch batches/w44-mine
 ```
 mcg-produce run     --batch <b> [--piece <id>] [--only post|reel] [--workflow <id>] [--voice <v>]
 mcg-produce regen   --batch <b> --piece <id> (--slot <slot> [--prompt "…"] | --voice <v>)
-mcg-produce preview --batch <b> --piece <id> --slot <slot>     # one image, no assembly
+mcg-produce models  [--download KEY]     # inventory or one download
 mcg-produce voices  [--sample "text"]
 mcg-produce doctor  [--json]                                     # free; checks §2.1 and §2.3
-mcg-produce models  list | add <id> [--yes] | verify [<id>]      # §2.4; `add` is the only C:\AI write
 mcg-produce styles                                               # list presets and workflows
 ```
 
@@ -808,12 +804,12 @@ As MyManhuaGenerator: 0 success, 1 a piece failed, 2 config, 3 dependency, 4 pro
 | Screen | What it does |
 | --- | --- |
 | **Library** (`/`) | Batches, newest first. Each shows mode, theme, piece count, status, and thumbnails of finished posts and reel covers |
-| **New batch** (`/new`) | A tab switch between **Provided** (textarea, one quote per line, optional `— attribution`; formats; framing) and **Suggested** (theme, tone, audience, avoid list, count; backend radio: Claude Code / Antigravity, with readiness from `providers --json`) |
+| **New batch** (`/new`) | A tab switch between **Provided** (textarea, one quote per line, optional `— attribution`; formats; framing) and **Suggested** (theme, tone, audience, avoid list, count; backend radio: Codex / Claude Code / Antigravity, with readiness from `providers --json`) |
 | **Pick** (`/batch/<id>/pick`) | Mode B. Candidate cards in a grid with text, tone tags, fit, cliché risk, a "resembles" warning and a history-duplicate warning. Checkbox to select, click-to-edit the text, **More like these** (`more --like`), **More, with a note**. **Lock selection** writes `selection.json` |
 | **Plan review** (`/batch/<id>`) | Per piece: the locked quote (read-only, padlock icon), caption, hashtags, reel beats as a table (VO / on-screen / image prompt), style preset dropdown. Editable fields re-run `gates` on save. **Produce** starts `mcg-produce run` |
 | **Piece** (`/batch/<id>/<piece>`) | The rendered post (carousel pager) and reel player with safe-zone overlay toggle. **Redraw** per image slot (optional new prompt), **Re-voice** with a voice dropdown, **Copy caption**, **Open export folder** |
-| **Run** (`/runs/<id>`) | Live progress from the event stream: current stage, per-piece status, ComfyUI queue position, Stop |
-| **Settings** (`/settings`) | `doctor`'s report: `C:\AI` paths, ComfyUI reachable or startable, each workflow's models present or missing, Kokoro files, FFmpeg, both LLM CLIs. Brand handle, fonts, default voice (with audition player), default workflow, style presets list |
+| **Runs** (`/jobs`, `/jobs/<id>`) | Job history, logs, stop control and download progress |
+| **Settings** (`/settings`) | Model inventory and downloads, media diagnostics, writer discovery, voices, styles and workflows |
 
 ### 12.2 Rules carried over
 
@@ -828,10 +824,10 @@ As MyManhuaGenerator: 0 success, 1 a piece failed, 2 config, 3 dependency, 4 pro
 | ID | Requirement |
 | --- | --- |
 | NFR1 | **4 GB VRAM floor.** Every shipped workflow and default fits the RTX 3050 Laptop (4 GB). Larger cards just run faster |
-| NFR2 | **`C:\AI` is read-only to this project** except the contained writes listed in §2.3 (5). A test asserts the tree's file listing and mtimes are unchanged across a full offline run with a stub server pointed at a temp copy |
+| NFR2 | **`C:\AI` is read-only to this project** except the contained writes listed in §2.3 and 2.4. A test asserts the tree's file listing and mtimes are unchanged across a full offline run with a stub server pointed at a temp copy |
 | NFR3 | Post produced in ≤ 1.5 min, 25 s reel in ≤ 6 min, on this machine, warm ComfyUI. *Measured: post ≈ one image (~25 s) + typesetting; 25 s reel with 6 images ≈ 2.5 min images + ~40 s render. A 2-piece batch from cold (server start, model load) took 6 min.* |
 | NFR4 | 7-piece batch (7 posts + 7 reels) produced unattended in ≤ 45 min |
-| NFR5 | `mcg-content` installs and runs without FFmpeg, ComfyUI, Kokoro or a GPU. `mcg-produce` without `claude` or `agy` |
+| NFR5 | `mcg-content` installs and runs without FFmpeg, ComfyUI, Kokoro or a GPU. `mcg-produce` without `codex`, `claude` or `agy` |
 | NFR6 | No network calls from `mcg-produce` other than to ComfyUI on loopback |
 | NFR7 | Deterministic re-render: the same `piece.json`, seeds and workflow give byte-identical typography and the same images (subject to ComfyUI's own determinism) |
 | NFR8 | All tests offline: stub LLM CLI, stub ComfyUI HTTP/WS server, Kokoro faked behind the protocol, FFmpeg used for real where present (skipped otherwise) |
@@ -850,7 +846,7 @@ One GPU and one ComfyUI queue. Images are submitted one at a time (`image_worker
 
 - **Unit:** layout and fit, wrapping, contrast and scrim, verbatim gate (including Unicode and quote-mark cases), timeline arithmetic, seed derivation, history similarity, workflow binding.
 - **Contract:** `piece.json` schema round-trip. Plan output from recorded LLM replies (fixtures recorded from real `claude_cli` and `agy` runs, as in Manhwa).
-- **Provider:** `claude_cli` and `antigravity_cli` against stub binaries. ComfyUI client against a stub HTTP+WS server that returns a PNG over the websocket. Kokoro behind the protocol.
+- **Provider:** `codex_cli`, `claude_cli` and `antigravity_cli` against stub binaries. ComfyUI client against a stub HTTP+WS server that returns a PNG over the websocket. Kokoro behind the protocol.
 - **Render:** posts compared against golden PNGs (typography only, over flat backgrounds). Reels checked with ffprobe for shape, duration and loudness.
 - **Boundary:** import-linter contracts. A test that `mcg-content` imports with Pillow absent. The NFR2 `C:\AI` immutability test.
 - **Web:** route tests with the stub children, and no-write-on-GET snapshots.
@@ -859,13 +855,13 @@ One GPU and one ComfyUI queue. Images are submitted one at a time (`image_worker
 
 1. Mode A: 5 quotes from a file → 5 posts + 5 reels exported. Every quote appears exactly in each post image (checked by the render log of drawn strings), each reel's on-screen text and each reel's VO script.
 2. Mode B: `suggest --count 12` → 12 candidates, none attributed. `more --like` adds a round without losing the first. `select` with one edit locks the edited text. Production follows as in (1).
-3. Both LLM backends complete (1) and (2), each selected by flag and by the web's radio button.
-4. After a full batch, `C:\AI` is unchanged apart from §2.3 (5)'s contained writes, and nothing is new in ComfyUI's `output/`.
+3. Codex, Claude Code and Antigravity each complete (1) and (2) when selected through the CLI and the web UI.
+4. After a full batch, `C:\AI` is unchanged apart from §2.3 and 2.4's contained writes, and nothing is new in ComfyUI's `output/`.
 5. With ComfyUI not running, `run` starts it from `C:\AI`, produces, and stops it. With ComfyUI already running, `run` reuses it and leaves it running.
 6. Every reel is 1080×1920, 30 fps, H.264/AAC, -14 ±1 LUFS, with all text inside the safe zone. Every post is 1080×1350 (or the configured size) with text inside the central square.
 7. Contrast ≥ 4.5:1 on every text block across 20 pieces spanning all presets.
 8. Regenerating one beat image changes only that image and re-renders only that reel.
-9. A missing model file produces a `doctor` line and a startup error naming the path under `C:\AI` and the `models add` command. A production run downloads nothing. `models add` adds files only after confirmation, never overwrites a differing file, and records every addition in `.mcg/models_added.jsonl`.
+9. Settings and the CLI identify missing files and size mismatches. Downloads reject unknown keys, failed validation and attempts to replace existing files. Production never downloads automatically.
 10. NFR3 timings met, or the measured figures are written into this PRD with the gap.
 11. No exported reel is 60 s or longer. A piece planned past the cap is re-planned or fails, and is never exported over it.
 
@@ -875,9 +871,9 @@ One GPU and one ComfyUI queue. Images are submitted one at a time (`image_worker
 
 | Risk | Likelihood | Mitigation |
 | --- | --- | --- |
-| Z-Image Turbo too slow or out of memory on 4 GB | Medium | M0 measures first. `sd15` fallback works today. `max_pixels` and OOM step-down (§7.2). `photoreal_sd15` via `models add` (§2.4) |
+| Z-Image Turbo too slow or out of memory on 4 GB | Medium | M0 measures first. `sd15` fallback works today. `max_pixels` and OOM step-down (§7.2). Bundled SD 1.5 checkpoint (§2.4) |
 | Ken Burns-only reels look static beside competitors' animated ones | Medium | Varied moves per beat, animated text, crossfades, grain and vignette per preset. The `visual_for` seam (§8.4) leaves room for AI clips later |
-| `models add` disturbs the shared ComfyUI | Low | Model files only, never custom nodes or the embedded Python. Never overwrites. Shows every write before confirming. Logged in `.mcg/models_added.jsonl` |
+| Download changes a shared file | Low | Fixed catalog, temporary staging, validation and refusal to overwrite |
 | Reels run over the 59 s cap | Low | Plan-time estimate with 4 s headroom. Measured hard cap with tighten, then speed, then fail (§8.2). Never exported over |
 | AI imagery looks generic or repetitive | High | Style presets, batch spread, history de-prioritisation, per-slot redraw, bring-your-own workflow |
 | LLM output clichéd ("rise and grind") | High | Banned-phrase list, cliché-risk field, history in the prompt, operator selection in Mode B |
@@ -894,9 +890,9 @@ One GPU and one ComfyUI queue. Images are submitted one at a time (`image_worker
 
 | Milestone | Scope | Exit |
 | --- | --- | --- |
-| **M0: Spikes** — *done 2026-10-27* | (a) Z-Image Turbo via the API with `SaveImageWebsocket` on 4 GB: ~25 s per image warm, no `--lowvram` (§7.2). (b) `am_michael` at 0.95: 148 wpm (§8.1). (c) Captions: phrase-level with line-by-line quote reveal timed by word position (§8.5). (d), (e) `models.yaml` and upscaler comparison: deferred with `models add`. (f) Ken Burns: ~3 s per 6 s clip at 3240 supersampling once overlays were optimised (§8.3) | Numbers written into §7.2, §8.1, §8.3, NFR3 |
+| **M0: Spikes** — *done 2026-10-27* | (a) Z-Image Turbo via the API with `SaveImageWebsocket` on 4 GB: ~25 s per image warm, no `--lowvram` (§7.2). (b) `am_michael` at 0.95: 148 wpm (§8.1). (c) Captions: phrase-level with line-by-line quote reveal timed by word position (§8.5). (d), (e) `models.yaml` and upscaler comparison: deferred during M0. (f) Ken Burns: ~3 s per 6 s clip at 3240 supersampling once overlays were optimised (§8.3) | Numbers written into §7.2, §8.1, §8.3, NFR3 |
 | **M1: Words** | `mcg-core`, ported LLM backends, `provide`, `suggest`, `more`, `select`, `plan`, gates, history, `show`, `providers`, `schema` | Acceptance 2 and 3 on the content side; boundary tests pass |
-| **M2: Posts** | ComfyUI client + managed server, workflows, typography, post export, `doctor`, `models list/add/verify`, `regen` for posts | Acceptance 1 (posts), 4, 5, 7, 9 |
+| **M2: Posts** | ComfyUI client + managed server, workflows, typography, post export, `doctor`, model inventory and downloads, `regen` for posts | Acceptance 1 (posts), 4, 5, 7, 9 |
 | **M3: Reels** | Kokoro, timeline, Ken Burns, ASS text, loudness, cover, reel export, `regen` for beats and voice | Acceptance 1 (reels), 6, 8, 10 |
 | **M4: Web** | All §12 screens on the ported backend | Every CLI flow doable from the browser |
 | **M5: P1 extras** | Carousels polish, music bed, word-level captions, bring-your-own workflow UI | Per feature |
@@ -908,7 +904,7 @@ One GPU and one ComfyUI queue. Images are submitted one at a time (`image_worker
 - Upload and schedule through the Instagram Graph API (business/creator account, an access token in `.env`). That would be the first outward-facing action, behind an explicit confirmation per piece.
 - Content calendar: plan N weeks of themes, one batch per week.
 - Hindi and other languages: Kokoro ships Hindi voices (`hf_*`, `hm_*`), but fonts, wrapping and VO normalisation would need work.
-- AI-animated reel clips through a ComfyUI image-to-video model (for example Wan 2.2 TI2V-5B or LTX-Video 2B, quantised for 4 GB) added with `models add`. Deferred by the operator on 2026-10-27: Ken Burns is enough for now. It would plug into `reel.visual_for` (§8.4). It needs a feasibility measurement on this GPU, and probably a custom node, which would widen `models add`'s write scope.
+- AI-animated reel clips through a ComfyUI image-to-video model (for example Wan 2.2 TI2V-5B or LTX-Video 2B, quantised for 4 GB) added with the model downloader. Deferred by the operator on 2026-10-27: Ken Burns is enough for now. It would plug into `reel.visual_for` (§8.4). It needs a feasibility measurement on this GPU, and probably a custom node, which would widen the model downloader's write scope.
 - OCR check that generated images contain no stray text.
 - Character or brand-mascot consistency across posts through IP-Adapter (already installed for SD1.5).
 - Repurposing: the same batch exported as YouTube Shorts or TikTok (same 9:16 output, different caption rules).
@@ -922,8 +918,8 @@ One GPU and one ComfyUI queue. Images are submitted one at a time (`image_worker
 | Q1 | Instagram handle, and brand fonts and colours? | **Deferred** (operator, 2026-10-27). `@yourhandle` placeholder, the OFL fonts listed in §3.2 and neutral palettes until decided. All are config, so nothing waits on it |
 | Q2 | Preferred voice? | **Answered:** deep male, `am_michael` at speed 0.95 |
 | Q3 | Default reel length and framing? | **Answered in part:** every reel under 1 minute (59 s hard cap). Default target 25 s, `light` framing |
-| Q4 | May new models be added into `C:\AI\comfyui\...\models`? | **Answered: yes**, add only, through `mcg-produce models add` with confirmation (§2.4). Existing files are never copied, moved or replaced |
+| Q4 | May the app add files to the shared AI installation? | Yes. Only operator-requested downloads of missing ComfyUI and Kokoro catalog files (section 2.4). |
 | Q5 | Default post shape: 4:5 (1080×1350) or 3:4 (1080×1440, matching the current profile grid)? | 4:5, with text kept in the central square so either crop works |
 | Q6 | Hashtag count per post? | 5. Configurable up to 30 |
-| Q7 | Default LLM backend and model for Antigravity? | `claude_cli` with `claude-sonnet-5-5` at effort `medium`. agy on its own default model |
+| Q7 | Which writer is the default? | Claude Code with `claude-sonnet-5-5` at medium effort. Codex uses `codex-default`. Antigravity maps the default to Gemini Flash at the configured effort. |
 | Q8 | Typical batch size, and how often? | 7 pieces, weekly |

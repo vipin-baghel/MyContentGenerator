@@ -22,3 +22,5 @@ history.jsonl
 .claude/settings.local.json
 .claude/worktrees/
 .vscode/
+
+.runtime/

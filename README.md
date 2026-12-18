@@ -1,8 +1,18 @@
-﻿# MyContentGenerator
+# MyContentGenerator
 
-Turn motivational quotes into ready-to-upload Instagram **posts** and **reels**, entirely on your own machine.
+Turn motivational quotes into Instagram posts and reels. Provide exact quotes or request suggestions from Codex, Claude Code or Antigravity. Planning uses your signed-in writer account and may consume paid usage. ComfyUI, Kokoro and FFmpeg render media locally. You choose what to publish.
 
-Quotes come from you (typed verbatim) or are suggested by Claude Code / Antigravity. Images come from ComfyUI, the voiceover from Kokoro, and video assembly from FFmpeg — all local and free. The only billed step is the LLM, which runs on your existing `claude` or `agy` login. No API keys.
+## Start the app
+
+For a new checkout, follow [one-time setup](USAGE.md#one-time-setup) first. For an existing installation, run these commands in PowerShell from the repository root.
+
+```powershell
+. .\.venv\Scripts\Activate.ps1
+python -V
+mcg-web serve
+```
+
+Expect Python **3.13.x**. Open [Settings](http://127.0.0.1:8090/settings) to check writers and download missing models. Open [New batch](http://127.0.0.1:8090/new), supply or select quotes, then plan, review and produce. Follow progress under **Runs**.
 
 ## What it makes
 
@@ -31,59 +41,29 @@ The pipeline is split into two halves that never import each other:
 
 They communicate only through `piece.json` — the contract you can review and edit before any GPU time is spent.
 
-## Requirements
+## Requirements by task
 
-- Windows 11, Python 3.12+
-- NVIDIA GPU, 4 GB VRAM floor (tested on RTX 3050 Laptop)
-- FFmpeg/FFprobe with libass on `PATH`
-- `claude` and/or `agy` CLI on `PATH` (logged in)
-- Existing installs under `C:\AI`: ComfyUI portable and Kokoro model files — **used in place, never copied or modified**
+| Task | What you need |
+| --- | --- |
+| Run the app | Windows 11, 64-bit Python 3.13.x and all four packages in `.venv` |
+| Suggest quotes or plan | A signed-in writer. Select **Codex CLI** or pass `--provider codex_cli`. Claude Code is the default. |
+| Generate backgrounds | ComfyUI Portable with SaveImageWebsocket, NVIDIA GPU (tested with 4 GB VRAM) and the selected workflow's weights |
+| Narrate and assemble reels | Kokoro model and voices, FFmpeg and FFprobe on PATH |
 
-## Setup
+Install ComfyUI Portable separately. See [local models](USAGE.md#local-models) for paths, file sizes and download commands.
 
-```powershell
-python -m venv .venv
-.venv\Scripts\python.exe -m pip install -e packages/mcg-core -e packages/mcg-content -e packages/mcg-produce -e packages/mcg-web
-.venv\Scripts\mcg-produce.exe doctor        # checks C:\AI, ComfyUI, Kokoro, FFmpeg, fonts
-.venv\Scripts\mcg-content.exe providers     # checks the claude and agy CLIs
-```
+## Try a post with Codex
 
-`doctor` should show every line as `ok`.
-
-## Usage
-
-### Web UI (easiest)
+Use a new folder for each batch. You can complete planning before installing the media tools.
 
 ```powershell
-.venv\Scripts\mcg-web.exe serve    # open http://127.0.0.1:8090
+mcg-content provide --quote "Start small. Come back tomorrow." --formats post -o batches/first-post
+mcg-content plan batches/first-post --provider codex_cli
+mcg-content show batches/first-post
+mcg-produce run --batch batches/first-post
 ```
 
-New batch → pick or provide quotes → Plan → Produce. Live run logs, per-piece pages with reel preview, caption copy, single-image redraw and re-voice.
-
-### CLI
-
-```powershell
-# Mode B: suggest → select → plan → produce
-mcg-content suggest --theme "discipline over motivation" --tone stoic --count 12 -o batches/w44
-mcg-content select  batches/w44 --pick 2,5,7,11 --formats post,reel
-mcg-content plan    batches/w44
-mcg-produce run     --batch batches/w44
-
-# Mode A: provide → plan → produce
-mcg-content provide --file my_quotes.txt -o batches/w44-mine
-mcg-content plan    batches/w44-mine --framing none
-mcg-produce run     --batch batches/w44-mine
-```
-
-### Fixing one thing
-
-```powershell
-mcg-produce regen --batch batches/w44 --piece p01-... --slot reel.b2      # new seed
-mcg-produce regen --batch batches/w44 --piece p01-... --slot post.1 --prompt "a lighthouse in a storm"
-mcg-produce regen --batch batches/w44 --piece p01-... --voice bm_george
-```
-
-Only what changed is redone. See **[USAGE.md](USAGE.md)** for the full walkthrough and **[prd.md](prd.md)** for the complete product & technical spec.
+See [USAGE.md](USAGE.md) for writer selection, suggested quotes, reels and regeneration. The [PRD](prd.md) also describes planned features.
 
 ## Configuration
 
@@ -103,21 +83,33 @@ Nothing is uploaded automatically — export is upload-ready for Instagram.
 
 ```
 packages/mcg-core/      models, config, layout, infra, C:\AI path resolution
-packages/mcg-content/   LLM providers (claude_cli, antigravity_cli), suggest/select/plan, gates
+packages/mcg-content/   LLM providers (codex_cli, claude_cli, antigravity_cli), suggest/select/plan, gates
 packages/mcg-produce/   ComfyUI client + workflows, Kokoro TTS, typography, post/reel assembly, export
 packages/mcg-web/       FastAPI + Jinja operator UI
-config/                 defaults, style presets, palettes, fonts
+config/                 example settings and local overrides
 batches/                one folder per batch (gitignored)
 tests/                  offline test suite
 ```
 
-## Guarantees
+## Production behavior
 
 - **Verbatim quotes** — locked text is written by code, never echoed by the LLM; a deterministic gate enforces it.
 - **No misattribution** — suggested quotes never carry a real person's name.
 - **Legibility** — contrast ≥ 4.5:1 enforced with automatic scrims; text kept inside Instagram safe zones.
-- **`C:\AI` untouched** — read-only except explicitly confirmed `mcg-produce models add`.
+- **Model downloads** preserve existing files. Settings shows each destination before download.
 - **Resumable** — assets are content-hashed; reruns redo only what changed.
+
+## Development
+
+With the environment activated, install development tools and run the project checks.
+
+```powershell
+python -m pip install --group dev
+python -m ruff check .
+python -m ruff format --check .
+lint-imports --config .importlinter
+python -m pytest
+```
 
 ## License
 

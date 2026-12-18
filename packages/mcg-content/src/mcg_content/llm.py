@@ -65,6 +65,8 @@ def resolved_model(config: Config) -> str:
     agy names in the model id: low, medium, or high (xhigh and max map to
     high)."""
     model = config.llm.model
+    if config.llm.provider == "codex_cli" and model.startswith(("claude-", "gemini-")):
+        return "codex-default"
     if config.llm.provider == "antigravity_cli":
         from mcg_content.providers.llm import antigravity_cli
 

@@ -298,7 +298,7 @@ def build_parser() -> argparse.ArgumentParser:
     sub = parser.add_subparsers(dest="command", required=True)
 
     def llm_flags(p: argparse.ArgumentParser) -> None:
-        p.add_argument("--provider", choices=["claude_cli", "antigravity_cli"])
+        p.add_argument("--provider", choices=["claude_cli", "antigravity_cli", "codex_cli"])
         p.add_argument("--model")
         p.add_argument("--effort", choices=["low", "medium", "high", "xhigh", "max"])
 

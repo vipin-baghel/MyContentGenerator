@@ -7,7 +7,7 @@ brand:
   # fonts: { quote: "config/fonts/MyFont.ttf", body: "", accent: "" }
 
 llm:
-  provider: claude_cli          # claude_cli | antigravity_cli
+  provider: claude_cli          # claude_cli | antigravity_cli | codex_cli (model: codex-default)
   model: claude-sonnet-5-5
   effort: medium
 

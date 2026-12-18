@@ -210,7 +210,9 @@ def create_app(settings: Settings) -> FastAPI:
             "--count",
             str(max(1, min(count, 50))),
             "--provider",
-            provider if provider in ("claude_cli", "antigravity_cli") else "claude_cli",
+            provider
+            if provider in ("claude_cli", "antigravity_cli", "codex_cli")
+            else "claude_cli",
             "-o",
             batch_arg(batch),
             *common_flags(formats, framing, reel_length),
@@ -264,7 +266,7 @@ def create_app(settings: Settings) -> FastAPI:
         if note:
             args += ["--note", note]
         provider = str(form.get("provider") or "")
-        if provider in ("claude_cli", "antigravity_cli"):
+        if provider in ("claude_cli", "antigravity_cli", "codex_cli"):
             args += ["--provider", provider]
         return start(
             "mcg-content", args, batch=name, label="more candidates", then=f"/batch/{name}"
@@ -285,7 +287,7 @@ def create_app(settings: Settings) -> FastAPI:
             args += ["--framing", framing]
         if reel_length.strip():
             args += ["--reel-length", reel_length.strip()]
-        if provider in ("claude_cli", "antigravity_cli"):
+        if provider in ("claude_cli", "antigravity_cli", "codex_cli"):
             args += ["--provider", provider]
         if style.strip() and safe_name(style.strip()):
             args += ["--style", style.strip()]
@@ -458,6 +460,25 @@ def create_app(settings: Settings) -> FastAPI:
 
     # -- settings ----------------------------------------------------------------
 
+    def model_files():
+        code, out = run_now("mcg-produce", ["models"], settings.cwd)
+        try:
+            return json.loads(out) if code == 0 else []
+        except ValueError:
+            return []
+
+    @app.post("/settings/models/{key}")
+    def install_model(key: str):
+        if not any(m["key"] == key and m["state"] == "missing" for m in model_files()):
+            raise HTTPException(400, "Unknown or already installed model")
+        return start(
+            "mcg-produce",
+            ["models", "--download", key],
+            batch="",
+            label=f"Download {key}",
+            then="/settings",
+        )
+
     @app.get("/settings", response_class=HTMLResponse)
     def settings_page(request: Request):
         def make():
@@ -474,11 +495,13 @@ def create_app(settings: Settings) -> FastAPI:
                     }
                 ]
 
-        checks = cached("doctor", make)
+        checks = make()
+        cache.pop("voices", None)
         code, styles_out = run_now("mcg-produce", ["styles"], settings.cwd)
         return page(
             request,
             "settings.html",
+            models=model_files(),
             checks=checks,
             providers=providers(),
             voices=voices(),

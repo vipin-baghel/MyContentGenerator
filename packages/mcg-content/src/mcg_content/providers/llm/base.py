@@ -55,7 +55,7 @@ def register(name: str) -> Callable[[ProviderFactory], ProviderFactory]:
 def _load_backends() -> None:
     # Import for side effects so a caller never has to know which modules
     # define which backend.
-    from mcg_content.providers.llm import antigravity_cli, claude_cli  # noqa: F401
+    from mcg_content.providers.llm import antigravity_cli, claude_cli, codex_cli  # noqa: F401
 
 
 def available_providers() -> list[str]:

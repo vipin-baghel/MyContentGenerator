@@ -16,10 +16,12 @@ from mcg_core.infra.errors import ConfigError
 DEFAULT_PROVIDER = "claude_cli"
 
 LABELS = {
+    "codex_cli": "Codex CLI",
     "claude_cli": "Claude Code login",
     "antigravity_cli": "Antigravity login",
 }
 BILLS = {
+    "codex_cli": "your Codex CLI account",
     "claude_cli": (
         "your Claude Code login: the plan or account the `claude` CLI is signed in with"
     ),
@@ -47,6 +49,7 @@ CREDENTIALS = {
 }
 
 _READY = {
+    "codex_cli": "Codex found. Check authentication with codex login status.",
     "claude_cli": (
         "the Claude Code CLI was found; whether it is logged in is known only at the first call"
     ),
@@ -57,6 +60,7 @@ _READY = {
 }
 
 _NOT_FOUND = {
+    "codex_cli": "Install Codex CLI and run codex login.",
     "claude_cli": (
         "the claude CLI was not found on PATH (or where CLAUDE_BINARY points): "
         "install Claude Code and log in"

@@ -2,7 +2,7 @@
 name = "my-content-generator"
 version = "0.1.0"
 description = "Workspace root — see packages/ for the installable distributions"
-requires-python = ">=3.12"
+requires-python = ">=3.13,<3.14"
 
 [dependency-groups]
 dev = [
@@ -28,7 +28,7 @@ markers = [
 
 [tool.ruff]
 line-length = 96
-target-version = "py312"
+target-version = "py313"
 extend-exclude = ["probe_*.py", ".probe", "*.md"]
 src = [
     "packages/mcg-core/src",

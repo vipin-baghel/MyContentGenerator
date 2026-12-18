@@ -49,6 +49,18 @@ CANNED = {
     ("mcg-produce", "doctor"): json.dumps(
         [{"name": "ffmpeg", "ok": True, "detail": "x", "required": True}]
     ),
+    ("mcg-produce", "models"): json.dumps(
+        [
+            dict(
+                key="voices",
+                group="kokoro",
+                size=28214398,
+                state="missing",
+                path="voices-v1.0.bin",
+                url="https://example.org",
+            )
+        ]
+    ),
     ("mcg-produce", "styles"): "  stoic_marble ...\n",
 }
 
@@ -209,3 +221,19 @@ def test_a_job_cut_off_by_a_restart_is_marked_lost(tmp_path):
     (root / "job.json").write_text(json.dumps(job.__dict__))
     manager = JobManager(tmp_path / ".mcg", tmp_path)
     assert manager.get("dead01").status == "lost"
+
+
+def test_model_download(client, monkeypatch):
+    from types import SimpleNamespace
+
+    assert "/settings/models/voices" in client.get("/settings").text
+    calls = []
+
+    def start(program, args, **kwargs):
+        calls.append((program, args))
+        return SimpleNamespace(id="download")
+
+    monkeypatch.setattr(client.app.state.jobs, "start", start)
+    assert client.post("/settings/models/unknown").status_code == 400
+    assert client.post("/settings/models/voices").status_code == 303
+    assert calls == [("mcg-produce", ["models", "--download", "voices"])]
