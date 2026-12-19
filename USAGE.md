@@ -2,7 +2,7 @@
 
 One local server hosts Instagram and Manhua. Start at the chooser and switch workflows using the brand link. Each library and run history is independent.
 
-The launcher and both workspaces follow your system color scheme. The top bar highlights the current screen. On a phone, swipe the navigation row to reach more screens. In Instagram Settings, use the section links to jump to local models, machine checks, writers, voices or background styles. Open a run to see its log and expand **Terminal command** to copy the command.
+The launcher and all four workspaces follow your system color scheme. The top bar highlights the current screen. On a phone, swipe the navigation row to reach more screens. In Instagram Settings, use the section links to jump to local models, machine checks, writers, voices or background styles. Open a run to see its log and expand **Terminal command** to copy the command.
 
 ## One-time setup
 
@@ -35,6 +35,30 @@ mcg-web serve
 
 Open [the chooser](http://127.0.0.1:8090). Use a second activated terminal for CLI commands while the server runs. Press Ctrl+C in the server terminal to stop it.
 
+## Kids Stories workflow
+
+Open [Kids Stories](http://127.0.0.1:8090/kids/).
+
+1. Under **Plan the story**, choose a **Target video length** of 30, 60 or 90 seconds or 2, 3, 5 or 10 minutes. Choose **Video orientation** for landscape (16:9), portrait (9:16) or square (1:1). Defaults are 2 minutes and landscape.
+2. Choose a fox, rabbit or bear and a style (Adventure, Mystery, Comedy or Bedtime). Enter an idea and choose **Draft with Codex**. This uses your Codex account. You can also skip drafting and paste your own title and story.
+3. Under **Review the story**, edit the full text. Only the story text is spoken. Expand **Improve this story** to give revision notes and select **Revise with Codex**. This sends your title, text and notes to Codex. Expand **Compare with previous draft** to check changes. The word count and reading time use about 130 words per minute. Changing the length updates the word goal. Draft again or edit the story to match it. Production adjusts speech tempo between 85% and 120% of the recorded pace. A large mismatch will change the final runtime to keep the full narration.
+4. Under **Produce the video**, choose an English narrator and use **Preview voice**. **Generate story video** builds the animation locally from the approved text. Mention locations and actions naturally. For example, ?Pip hopped to the pond. She waved.? produces a hop and a wave beside the water. The renderer recognizes a meadow, forest, pond and moonlit hill, with walking, hopping, waving, dancing, resting and sleeping. Other details may only be heard in the narration.
+5. Open **Storybooks** to play the MP4 or download the video, WAV narration, story text and scene images. Install Kokoro under [Local models](http://127.0.0.1:8090/instagram/settings#local-models) and ensure FFmpeg is available. Keep `kids-stories/` and `.mcg/kids/` together when backing up.
+
+## Podcast workflow
+
+Open [Podcast](http://127.0.0.1:8090/podcast/). Enter a topic, select a target of 1, 3, 5 or 10 minutes and choose **Draft with Codex**. This sends the topic to your signed-in Codex CLI and uses your account allowance. Timing is approximate. Review the draft for accuracy and edit it before rendering.
+
+Alternatively, paste an English script directly in **Conversation**. Use one turn per line with the speaker's name followed by a colon. For example,
+
+```text
+Alex: How do you remember a good idea on a walk?
+Sam: I record a ten-second voice memo before I forget.
+Alex: What happens to the memo when you get home?
+```
+
+Enter an episode title. Choose distinct voices in order of first appearance. **Generate episode** uses local Kokoro and FFmpeg. Follow progress, play the result or download the MP3 and transcript. Return to **Episodes** to reopen a run. If voices are missing, install Kokoro under [Local models](http://127.0.0.1:8090/instagram/settings) and refresh. Keep `podcasts/` and `.mcg/podcast/` together when backing up episodes and their job records.
+
 ## Manhua workflow
 
 1. Select **Manhua** on the [chooser](http://127.0.0.1:8090/). The [story library](http://127.0.0.1:8090/manhua/) starts empty on a new setup.
@@ -43,6 +67,7 @@ Open [the chooser](http://127.0.0.1:8090). Use a second activated terminal for C
 4. Follow **Runs**. Open a story to inspect chapters, edit scenes and validate. **Presets** stores reusable writing settings.
 5. In [Manhua Settings](http://127.0.0.1:8090/settings), select narration and image providers. For local production use Kokoro and ComfyUI. The default Manhua checkpoint corresponds to the `counterfeit` download under [Local models](http://127.0.0.1:8090/instagram/settings). Placeholder cards are also available. Check for paid services before confirming production.
 6. Open **Produce**, select a validated story, review the output and cost, then confirm. The unified server prevents concurrent media jobs across workspaces. Independent CLI processes are outside that guard.
+7. Open [Outputs](http://127.0.0.1:8090/outputs), choose a project and select a video or chapter to play. Download videos, captions, the thumbnail, transcript, chapter markers, character notes and metadata as available. Refresh after rendering. If a project is missing, check that its files are directly under `projects/<project>/04_output/` or its `chapters/` and `captions/` folders. Custom output roots are outside this view.
 
 Preview a story plan from PowerShell without generating a story or calling a writer.
 

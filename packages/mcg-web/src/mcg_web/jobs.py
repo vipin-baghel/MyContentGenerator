@@ -25,7 +25,12 @@ from pathlib import Path
 from mcg_core.infra.files import write_text
 from mcg_core.models.batch import now
 
-PROGRAMS = {"mcg-content": "mcg_content.cli", "mcg-produce": "mcg_produce.cli"}
+PROGRAMS = {
+    "mcg-kids": "mcg_produce.kids",
+    "mcg-podcast": "mcg_produce.podcast",
+    "mcg-content": "mcg_content.cli",
+    "mcg-produce": "mcg_produce.cli",
+}
 
 
 class JobRefused(Exception):
@@ -112,7 +117,9 @@ class JobManager:
             raise ValueError(f"unknown program {program!r}")
         with self.production_lock, self._lock:
             if program == "mcg-produce" and self.other_production_active():
-                raise JobRefused("Manhua production is busy. Wait for it to finish.")
+                raise JobRefused(
+                    "Manhua, Podcast or Kids Stories is busy. Wait for it to finish."
+                )
             running = self.active()
             if batch and any(j.batch == batch for j in running):
                 raise JobRefused(f"a run is already going on batch {batch}")

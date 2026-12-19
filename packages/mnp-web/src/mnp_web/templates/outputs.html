@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% block title %}Outputs{% endblock %}
+{% block content %}
+<h1>Outputs</h1>
+{% if projects %}
+<nav class="actions" aria-label="Production projects">
+{% for item in projects %}
+<a class="button{% if item == project %} primary{% endif %}" href="/outputs?project={{ item|urlencode }}">{{ item }}</a>
+{% endfor %}
+</nav>
+{% set base = '/outputs/file?project=' ~ (project|urlencode) ~ '&name=' %}
+<section class="panel">
+<h2>{{ project }}</h2>
+{% if selected %}
+<video class="output-player" aria-label="{{ selected }}" controls playsinline preload="metadata" src="{{ base }}{{ selected|urlencode }}"></video>
+<p>Now playing <strong>{{ selected }}</strong></p>
+{% else %}<p>No videos available yet.</p>{% endif %}
+{% for title, items in [('Videos', videos), ('Supporting files', documents)] %}
+{% if items %}
+<h3>{{ title }}</h3>
+{% if title == 'Supporting files' and 'thumbnail.jpg' in documents %}
+<img src="{{ base }}thumbnail.jpg" width="240" alt="Production thumbnail">
+{% endif %}
+<ul class="output-files">
+{% for name in items %}
+<li>
+{% if name in videos %}<a href="/outputs?project={{ project|urlencode }}&amp;video={{ name|urlencode }}">{{ name }}</a>{% else %}<span>{{ name }}</span>{% endif %}
+<small>{{ sizes[name]|filesizeformat }}</small>
+<a href="{{ base }}{{ name|urlencode }}&amp;download=true" download aria-label="Download {{ name }}">Download</a>
+</li>
+{% endfor %}
+</ul>
+{% endif %}
+{% endfor %}
+</section>
+{% else %}
+<p class="lede">No production files yet. <a href="/produce">Produce a story</a> to see videos and supporting files here.</p>
+{% endif %}
+{% endblock %}

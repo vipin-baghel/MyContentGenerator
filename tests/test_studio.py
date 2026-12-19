@@ -233,3 +233,183 @@ def test_voice_defaults_and_previews_are_independent(studio, monkeypatch, tmp_pa
     tts = read_settings(folder)["tts"]
     assert tts["provider"] == "kokoro"
     assert tts["kokoro"]["voice"] == "bm_george"
+
+
+def test_podcast_draft_and_render(studio, monkeypatch, tmp_path):
+    import json
+
+    from mcg_web.jobs import Job
+
+    assert 'href="/podcast/"' in studio.get("/").text
+    monkeypatch.setattr("mcg_web.app.run_now", lambda *args: (0, " af_heart\n am_michael\n"))
+    script = "Alex: Ready?\nSam: Yes.\nAlex: Let's go."
+    monkeypatch.setattr(Codex, "__init__", lambda self: None)
+    monkeypatch.setattr(
+        Codex, "complete_json", lambda self, **kw: SimpleNamespace(data={"script": script})
+    )
+    page = studio.post("/podcast/draft", data={"topic": "A walk", "minutes": 1})
+    assert "Alex: Ready?" in page.text
+    assert not (tmp_path / "podcasts").exists()
+    jobs = studio.app.state.podcast_jobs
+
+    def start(program, args, batch, label):
+        assert program == "mcg-podcast" and args == [batch]
+        folder = tmp_path / "podcasts" / batch
+        episode = json.loads((folder / "episode.json").read_text())
+        assert episode["turns"] == [[0, "Ready?"], [1, "Yes."], [0, "Let's go."]]
+        assert episode["voices"] == ["af_heart", "am_michael"]
+        (folder / "episode.mp3").write_bytes(b"recording")
+        job = Job("abc", program, args, batch=batch, label=label, status="done")
+        jobs._save(job)
+        return job
+
+    monkeypatch.setattr(jobs, "start", start)
+    form = dict(title="A walk", script=script, first="af_heart", second="am_michael")
+    submit = "/podcast/render"
+    for bad in ("Sam: Alone", "Missing label", script + "\nPat: Hi"):
+        assert 'role="alert"' in studio.post(submit, data={**form, "script": bad}).text
+    assert (
+        "different installed" in studio.post(submit, data={**form, "first": "am_michael"}).text
+    )
+    with monkeypatch.context() as patch:
+        patch.setattr(jobs, "other_production_active", lambda: True)
+        assert "Production is busy" in studio.post(submit, data=form).text
+    response = studio.post(submit, data=form)
+    assert response.status_code == 303
+    url = response.headers["location"]
+    assert url in studio.get("/podcast/").text
+    assert "Download MP3" in studio.get(url).text
+    assert studio.get(url + "/episode.mp3", headers={"Range": "bytes=1-3"}).content == b"eco"
+    assert studio.get(url + "/transcript.txt").text.splitlines() == script.splitlines()
+    assert studio.get(url + "/episode.json").status_code == 404
+
+
+def test_podcast_blocks_other_production(studio, monkeypatch):
+    state = studio.app.state
+    podcast = state.podcast_jobs
+    instagram = state.instagram.state.jobs
+    assert podcast.production_lock is instagram.production_lock
+    monkeypatch.setattr(podcast, "active", lambda: [object()])
+    assert state.supervisor.other_production_active()
+    with pytest.raises(JobRefused, match="Podcast"):
+        instagram.start("mcg-produce", ["run"])
+
+
+def test_podcast_worker_preserves_turn_order(tmp_path, monkeypatch):
+    import json
+    from pathlib import Path
+
+    import soundfile as sf
+
+    from mcg_produce import podcast
+
+    episode = {
+        "title": "Walk",
+        "voices": ["first", "second"],
+        "turns": [[0, "Hello."], [1, "Hi."], [0, "Let's go."]],
+    }
+    (tmp_path / "episode.json").write_text(json.dumps(episode))
+    spoken = []
+
+    def speak(self, text, clip, *, voice, pad):
+        spoken.append((voice, text))
+        sf.write(clip, [0.1, 0.2], podcast.SAMPLE_RATE)
+
+    def encode(tools, args, *, what):
+        assert sf.info(args[1]).frames == 3 * (2 + int(0.32 * podcast.SAMPLE_RATE))
+        Path(args[-1]).write_bytes(b"encoded")
+
+    monkeypatch.setattr(podcast.Voice, "speak", speak)
+    monkeypatch.setattr(podcast, "find_tools", lambda: None)
+    monkeypatch.setattr(podcast, "run_ffmpeg", encode)
+    podcast.render(tmp_path)
+    assert spoken == [("first", "Hello."), ("second", "Hi."), ("first", "Let's go.")]
+    assert (tmp_path / "episode.mp3").read_bytes() == b"encoded"
+
+
+def test_kids_story_first(studio, monkeypatch, tmp_path):
+    import json
+
+    from mcg_web.jobs import Job
+
+    monkeypatch.setattr("mcg_web.app.run_now", lambda *args: (0, " af_heart\n"))
+    assert 'href="/kids/"' in studio.get("/").text
+    page = studio.get("/kids/").text
+    assert page.count('name="text"') == 1
+    assert 'name="place"' not in page and 'name="action"' not in page
+
+    calls = []
+
+    def write(self, **kw):
+        calls.append(kw)
+        return SimpleNamespace(data={"title": "The lantern", "text": "Pip danced by the pond."})
+
+    monkeypatch.setattr(Codex, "__init__", lambda self: None)
+    monkeypatch.setattr(Codex, "complete_json", write)
+    settings = dict(hero="Bear", seconds=30, orientation="portrait", style="Mystery")
+    draft = studio.post("/kids/draft", data=dict(idea="A lost light", **settings))
+    assert "Pip danced by the pond." in draft.text
+    assert 'value="portrait" selected' in draft.text
+    assert "65 spoken words" in calls[0]["system"] and "clues" in calls[0]["system"]
+    assert not (tmp_path / "kids-stories").exists()
+    jobs = studio.app.state.kids_jobs
+    text = "Pip hopped into the forest. He waved. He danced by the pond. He slept."
+
+    def start(program, args, batch, label):
+        assert program == "mcg-kids" and args == [batch]
+        folder = tmp_path / "kids-stories" / batch
+        payload = json.loads((folder / "story.json").read_text())
+        assert payload["orientation"] == "portrait" and payload["seconds"] == 30
+        assert [s["place"] for s in payload["scenes"]] == ["Forest", "Forest", "Pond", "Pond"]
+        assert [s["action"] for s in payload["scenes"]] == ["Hop", "Wave", "Dance", "Sleep"]
+        (folder / "story.mp4").write_bytes(b"cartoon")
+        (folder / "scene-11.png").write_bytes(b"preview")
+        job = Job("abcd", program, args, batch=batch, label=label, status="done")
+        jobs._save(job)
+        return job
+
+    monkeypatch.setattr(jobs, "start", start)
+    form = dict(title="The lantern", voice="af_heart", text=text, **settings)
+    for change in [
+        dict(seconds=0),
+        dict(orientation="x"),
+        dict(hero="other"),
+        dict(voice="missing"),
+        dict(text=" "),
+    ]:
+        assert 'role="alert"' in studio.post("/kids/render", data={**form, **change}).text
+    with monkeypatch.context() as patch:
+        patch.setattr(studio.app.state.podcast_jobs, "active", lambda: [object()])
+        assert "Production is busy" in studio.post("/kids/render", data=form).text
+    response = studio.post("/kids/render", data=form)
+    assert len(calls) == 1
+    revision = studio.post(
+        "/kids/revise", data={**form, "feedback": "Make the ending funnier."}
+    )
+    assert "Compare with previous draft" in revision.text and text in revision.text
+    assert "Make the ending funnier." in calls[-1]["user"] and text in calls[-1]["user"]
+    url = response.headers["location"]
+    assert url in studio.get("/kids/").text
+    assert "Download video" in studio.get(url).text
+    assert studio.get(url + "/story.mp4", headers={"Range": "bytes=1-3"}).content == b"art"
+    assert studio.get(url + "/scene-11.png").content == b"preview"
+    assert studio.get(url + "/story.json").status_code == 404
+    assert text in studio.get(url + "/story.txt").text
+
+
+def test_kids_animation():
+    from mcg_produce.kids import SIZES
+    from mcg_produce.storybook import frame, landscape
+    from mcg_web.kids import HEROES, LOCATIONS, MOVEMENTS, plan
+
+    assert len(plan("Pip hopped.")) == 1
+    assert len(plan("Pip hopped. Pip waved. " * 5)) == 10
+    for size in SIZES.values():
+        for place in LOCATIONS:
+            background = landscape(place, size)
+            for hero in HEROES:
+                for action in MOVEMENTS:
+                    start = frame(background, hero, action, 0, 0)
+                    end = frame(background, hero, action, 0.45, 0.9)
+                    assert start.size == size
+                    assert start != end

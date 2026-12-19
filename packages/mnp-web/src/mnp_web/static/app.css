@@ -788,3 +788,8 @@ button.link:hover { background: none; color: var(--accent-hover); }
   body { background: #fff; color: #000; }
   .panel, .section, .card, .scene-card { box-shadow: none; }
 }
+
+.output-player { display: block; width: 100%; max-height: 60vh; background: #111; }
+.output-files { list-style: none; padding: 0; }
+.output-files li { display: flex; flex-wrap: wrap; align-items: baseline; gap: .75rem; padding: .55rem 0; }
+.output-files li > :first-child { flex: 1 1 15rem; overflow-wrap: anywhere; }

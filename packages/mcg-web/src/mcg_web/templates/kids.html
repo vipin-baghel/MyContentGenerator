@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Kids Stories &middot; MyContentGenerator</title>
+<link rel="stylesheet" href="/static/app.css">
+<link rel="stylesheet" href="/instagram/static/style.css">
+{% if story and story.active %}<meta http-equiv="refresh" content="4">{% endif %}
+<script defer src="/instagram/static/voice-preview.js"></script>
+<script defer src="/instagram/static/kids.js"></script>
+</head>
+<body>
+<header class="topbar">
+<a class="brand" href="/"><span class="brand-mark" aria-hidden="true">M</span>MyContentGenerator</a>
+<nav aria-label="Kids Stories"><a href="/">Workspaces</a><a href="/kids/" aria-current="page">Kids Stories</a>
+<a href="/kids/#library">Storybooks</a><a href="/instagram/settings#local-models">Local models</a></nav>
+</header>
+<main class="kids">
+{% if story %}
+<a href="/kids/">&larr; Back to Kids Stories</a>
+<h1>{{ story.label }}</h1>
+<section class="panel">
+{% set base = "/kids/story/" ~ story.id ~ "/" %}
+{% if story.active %}
+<h2>Making your story</h2>
+<p role="status">{{ progress or 'Preparing the narration' }}</p>
+<progress aria-label="Rendering"></progress>
+{% elif 'story.mp4' in files %}
+<video controls playsinline preload="metadata" poster="{{ base }}scene-1.png" src="{{ base }}story.mp4"></video>
+{% else %}
+<p role="alert">The video could not be completed. Check Kokoro and FFmpeg, then use the story text to try again.</p>
+{% endif %}
+<div class="actions">
+{% for name,label in [('story.mp4','Download video'),('narration.wav','Narration'),('story.txt','Story text')] %}
+{% if name in files %}<a class="button{% if loop.first %} primary{% endif %}" href="{{ base }}{{ name }}" download>{{ label }}</a>{% endif %}
+{% endfor %}
+</div>
+</section>
+<div class="voice-grid">
+{% for name in files if name.endswith('.png') %}
+<a class="panel" href="{{ base }}{{ name }}" download><img src="{{ base }}{{ name }}" alt="Scene {{ loop.index }}">Download scene {{ loop.index }}</a>
+{% endfor %}
+</div>
+{% else %}
+<h1>Kids Stories</h1>
+<p class="lede">Start with an idea or paste a story. Review the full text before turning it into a narrated cartoon.</p>
+{% if error %}<p class="banner warn-box" role="alert">{{ error }}</p>{% endif %}
+<form id="story-editor" method="post" action="/kids/render" data-wpm="{{ wpm }}">
+<section class="panel">
+<h2>1. Plan the story</h2>
+<div class="row">
+<label>Target video length<select name="seconds">{% for value,label in durations.items() %}<option value="{{ value }}" {% if value==seconds %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
+<label>Video orientation<select name="orientation">{% for value,label in orientations.items() %}<option value="{{ value }}" {% if value==orientation %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
+<label>Main character<select name="hero">{% for value in heroes %}<option {% if value==hero %}selected{% endif %}>{{ value }}</option>{% endfor %}</select></label>
+<label>Story style<select name="style">{% for value in styles %}<option {% if value==style %}selected{% endif %}>{{ value }}</option>{% endfor %}</select></label>
+</div>
+<label>Story idea<textarea name="idea" maxlength="1000" rows="3" placeholder="A fox hears tomorrow's laughter inside a tiny acorn. Who put it there?">{{ idea }}</textarea></label>
+<div class="actions"><button type="submit" formaction="/kids/draft#review" formnovalidate>Draft with Codex</button>
+<span class="hint">Uses your Codex account. You can also write your own story below.</span></div>
+</section>
+<section class="panel" id="review">
+{% if previous %}<details><summary>Compare with previous draft</summary><h3>{{ previous_title }}</h3><p style="white-space:pre-wrap">{{ previous }}</p></details>{% endif %}
+<h2>2. Review the story</h2>
+<label>Story title<input name="title" type="text" required maxlength="120" value="{{ title }}" placeholder="The Laughing Acorn"></label>
+<label>Story text<textarea name="text" maxlength="16000" rows="14" required placeholder="Paste or write the complete story here. Only this text will be narrated.">{{ text }}</textarea></label>
+<p id="estimate" role="status"></p>
+<p class="hint">The target guides writing and narration speed. The video keeps every word, so a shorter or longer story can change the runtime.</p>
+<details>
+<summary>Improve this story</summary>
+<label>Revision notes (optional)<textarea name="feedback" maxlength="1000" rows="2" placeholder="Keep the opening, add a funny false clue and let the hero solve the mystery.">{{ feedback }}</textarea></label>
+<div class="actions"><button type="submit" formaction="/kids/revise#review">Revise with Codex</button></div>
+<p class="hint">Sends the current title, story and notes to Codex. Compare the previous draft after revision.</p>
+</details>
+</section>
+<section class="panel">
+<h2>3. Produce the video</h2>
+<p>Settings and movements are chosen automatically from the final story text.</p>
+{% if not voices %}<p role="alert">Install Kokoro under <a href="/instagram/settings#local-models">Local models</a> and refresh.</p>{% endif %}
+<div class="voice-card">
+<div class="row"><label>English narrator<select name="voice">{% for value in voices %}<option {% if value==voice %}selected{% endif %}>{{ value }}</option>{% endfor %}</select></label>
+<button type="button" data-preview {% if not voices %}disabled{% endif %}>Preview voice</button></div>
+<audio hidden controls></audio><span role="status"></span>
+</div>
+<div class="actions"><button type="submit" class="primary" {% if not voices %}disabled{% endif %}>Generate story video</button>
+<span class="hint">Local animation and narration</span></div>
+</section>
+</form>
+<section class="panel" id="library">
+<h2>Storybooks</h2>
+{% for job in stories %}
+<p><a href="/kids/story/{{ job.id }}">{{ job.label }}</a> &middot; {{ job.status }} &middot; {{ job.started_at[:10] }}</p>
+{% else %}<p>Generated stories will appear here.</p>{% endfor %}
+</section>
+{% endif %}
+</main>
+</body>
+</html>

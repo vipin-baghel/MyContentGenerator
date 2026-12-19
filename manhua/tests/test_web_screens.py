@@ -1123,13 +1123,13 @@ class TestSettingsScreen:
     """The environment panel is a screen of its own, `/settings`, the tab after
     Produce — not a section of the Library."""
 
-    def test_the_tab_follows_produce_on_every_screen(self, make_client) -> None:
+    def test_the_tab_follows_outputs_on_every_screen(self, make_client) -> None:
         client = make_client()
-        for url in ("/", "/new", "/runs", "/presets", "/produce", "/settings"):
+        for url in ("/", "/new", "/runs", "/presets", "/produce", "/outputs", "/settings"):
             page = client.get(url).text
             nav = re.search(r'<nav aria-label="Screens">(.*?)</nav>', page, re.S)
             links = re.findall(r'<a href="([^"]+)"', nav.group(1))
-            assert links[links.index("/produce") + 1] == "/settings", url
+            assert links[links.index("/produce") :] == ["/produce", "/outputs", "/settings"], url
 
     def test_it_is_marked_current_only_on_its_own_page(self, make_client) -> None:
         client = make_client()

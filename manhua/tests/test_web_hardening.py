@@ -165,6 +165,9 @@ def build_world(
 ) -> tuple:
     stories = (tmp_path / "stories").resolve()
     stories.mkdir()
+    output = tmp_path / "projects" / "solo" / "04_output"
+    output.mkdir(parents=True)
+    (output / "final_video.mp4").write_bytes(b"sample")
     workspace = (tmp_path / "ws").resolve()
     outside = solo(tmp_path, "outside")
     data = json.loads((outside / "script.json").read_text(encoding="utf-8"))
@@ -574,6 +577,8 @@ class TestReads:
                 url += "?bundle=solo&what=bible"
             if path == "/archive/delete":
                 url += "?entry=old"
+            if path == "/outputs/file":
+                url += "?project=solo&name=final_video.mp4"
             status = world.call("GET", url).status_code
             assert status in (200, 303), (url, status)
 

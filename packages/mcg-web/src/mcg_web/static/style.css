@@ -1,5 +1,5 @@
 /* Shared typography, controls, navigation and colors come from mnp-web/app.css. */
-main.workspace-chooser { max-width:49rem; }
+main.workspace-chooser { max-width:54rem; }
 .workspace-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,19rem),1fr)); gap:1rem; margin-top:1.5rem; }
 .workspace { display:grid; grid-template-columns:auto 1fr; grid-template-rows:auto 1fr auto; align-items:center; gap:0.65rem 0.85rem; margin:0; padding:1.15rem; color:var(--fg); text-decoration:none; }
 .workspace svg { width:4.5rem; height:2.75rem; color:var(--accent); background:var(--accent-soft); padding:0.25rem; border-radius:var(--radius); }
@@ -127,3 +127,21 @@ tr.role-quote td { background:var(--surface-2); }
 .style-moods span { background:var(--bg); padding:3px 10px; border-radius:16px; font-size:13px; }
 .style-details { overflow-x:auto; }
 .style-details summary { cursor:pointer; color:var(--accent); }
+
+main.podcast { max-width: 52rem; }
+.podcast audio { width: 100%; }
+.podcast label { display: block; margin: 1rem 0 .5rem; }
+.podcast summary { cursor: pointer; }
+.podcast .actions { margin-top: 1.25rem; }
+.podcast .voice-card label { margin-top: 0; }
+
+main.kids { max-width: 60rem; }
+.kids :is(video, img) { width: 100%; border-radius: var(--radius); }
+.kids label { display:block; margin-top:.75rem; }
+.kids .voice-grid, .kids .actions { margin-top:1.25rem; }
+.kids .row label { flex: 1 1 8rem; min-width:0; margin-bottom:0; }
+.kids summary { cursor:pointer; }
+.kids .voice-grid .panel { margin:0; }
+.kids video { max-height: 72vh; background: #15121f; }
+.kids textarea[name="text"] { line-height: 1.65; }
+.kids #estimate { color: var(--accent); font-variant-numeric: tabular-nums; }

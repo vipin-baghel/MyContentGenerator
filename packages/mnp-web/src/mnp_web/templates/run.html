@@ -47,6 +47,7 @@
   {% if install and job.is_terminal %}
   <p>{% if job.status == 'succeeded' %}Installed. <a class="button primary" href="/settings">Back to Settings</a>{% else %}This install {{ job.status }} before it finished. Starting it again from <a href="/settings">Settings</a> picks up where it stopped: every file already downloaded and checked is kept.{% endif %}</p>
   {% endif %}
+  {% if job.command == 'produce' %}<p><a href="/outputs">View production outputs</a></p>{% endif %}
   {% if produce_resume %}
   <p>This production {{ job.status }} before it finished. Resuming it continues its project and redoes nothing already narrated, drawn or rendered; it is reviewed first, from the Produce screen.</p>
   <p><a class="button primary" href="{{ produce_resume }}">Review resuming this production</a></p>

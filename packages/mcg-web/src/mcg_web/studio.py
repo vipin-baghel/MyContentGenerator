@@ -15,6 +15,8 @@ from mnp_web.settings import load_settings
 from mcg_core.config import load_config, local_ai_dir
 from mcg_core.model_root import saved_root
 from mcg_web.app import HERE, Narrator, Settings, create_app
+from mcg_web.kids import install_kids
+from mcg_web.podcast import install_podcast
 
 
 def create_studio(settings: Settings, *, port: int = 8090) -> FastAPI:
@@ -111,13 +113,29 @@ def create_studio(settings: Settings, *, port: int = 8090) -> FastAPI:
     jobs = instagram.state.jobs
     supervisor = app.state.supervisor
     jobs.production_lock = supervisor.production_lock
-    jobs.other_production_active = lambda: (
-        supervisor.started
-        and any(job.command in PRODUCE_COMMANDS for job in supervisor.index.active())
+    podcast = install_podcast(app, settings, instagram.state.voices)
+    kids = install_kids(app, settings, instagram.state.voices)
+    kids.production_lock = podcast.production_lock = supervisor.production_lock
+
+    def manhua_busy():
+        return supervisor.started and any(
+            job.command in PRODUCE_COMMANDS for job in supervisor.index.active()
+        )
+
+    def instagram_busy():
+        return any(job.program == "mcg-produce" for job in jobs.active())
+
+    def audio_or_story_busy():
+        return bool(podcast.active() or kids.active())
+
+    kids.other_production_active = lambda: (
+        manhua_busy() or instagram_busy() or bool(podcast.active())
     )
-    supervisor.other_production_active = lambda: any(
-        job.program == "mcg-produce" for job in jobs.active()
+    podcast.other_production_active = lambda: (
+        manhua_busy() or instagram_busy() or bool(kids.active())
     )
+    jobs.other_production_active = lambda: manhua_busy() or audio_or_story_busy()
+    supervisor.other_production_active = lambda: instagram_busy() or audio_or_story_busy()
     home = (HERE / "templates" / "studio.html").read_text(encoding="utf8")
 
     @app.get("/", response_class=HTMLResponse)

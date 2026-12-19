@@ -653,7 +653,9 @@ class Supervisor:
 
         with self.production_lock, self._lock:
             if command in PRODUCE_COMMANDS and self.other_production_active():
-                raise ProgramMissing("Instagram production is busy. Wait for it to finish.")
+                raise ProgramMissing(
+                    "Instagram, Podcast or Kids Stories is busy. Wait for it to finish."
+                )
             if bundle is not None:
                 clash = self.conflict(bundle)
                 if clash is not None:

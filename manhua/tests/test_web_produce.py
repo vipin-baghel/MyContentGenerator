@@ -378,3 +378,29 @@ def test_library_produce_and_settings_are_served_with_mnp_story_uninstalled(
     assert "validating needs mnp-story, which is not installed here" in not_ready
     story = words(out["/story/solo"][1])
     assert "Gate report" in story
+
+
+def test_published_outputs(make_client, stories):
+    client = make_client()
+    assert "No production files yet" in client.get("/outputs").text
+    output = stories.parent / "projects" / "A & B" / "04_output"
+    (output / "chapters").mkdir(parents=True)
+    (output / "final_video.mp4").write_bytes(b"movie")
+    (output / "chapters/ch_01.mp4").write_bytes(b"chapter")
+    (output / "captions.srt").write_bytes(b"captions")
+    (output / "private.json").write_bytes(b"private")
+    page = client.get("/outputs")
+    assert "final_video.mp4" in page.text and "private.json" not in page.text
+    selected = client.get(
+        "/outputs", params={"project": "A & B", "video": "chapters/ch_01.mp4"}
+    )
+    url = html.unescape(re.search(r'<video[^>]+src="([^"]+)"', selected.text)[1])
+    response = client.get(url, headers={"Range": "bytes=1-3"})
+    assert response.status_code == 206 and response.content == b"hap"
+    assert "inline" in response.headers["content-disposition"]
+    params = {"project": "A & B", "name": "captions.srt"}
+    captions = client.get("/outputs/file", params=params)
+    assert captions.content == b"captions"
+    assert "attachment" in captions.headers["content-disposition"]
+    for name in ("private.json", "../run.json", "chapters/../final_video.mp4"):
+        assert client.get("/outputs/file", params={**params, "name": name}).status_code == 404

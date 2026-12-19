@@ -14,6 +14,8 @@ probe_*.py
 
 # Generated content: batches hold images and video
 batches/
+podcasts/
+kids-stories/
 history.jsonl
 
 # Workspace: web job index, run logs, comfyui.log, voice samples

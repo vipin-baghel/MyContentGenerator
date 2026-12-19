@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Podcast &middot; MyContentGenerator</title>
+<link rel="stylesheet" href="/static/app.css">
+<link rel="stylesheet" href="/instagram/static/style.css">
+{% if episode and episode.active %}<meta http-equiv="refresh" content="4">{% endif %}
+<script defer src="/instagram/static/podcast.js"></script>
+<script defer src="/instagram/static/voice-preview.js"></script>
+</head>
+<body>
+<header class="topbar">
+<a class="brand" href="/"><span class="brand-mark" aria-hidden="true">M</span>MyContentGenerator</a>
+<nav aria-label="Podcast"><a href="/">Workspaces</a><a href="/podcast/" aria-current="page">Podcast</a>
+<a href="/podcast/#episodes">Episodes</a><a href="/instagram/settings#local-models">Local models</a></nav>
+</header>
+<main class="podcast">
+{% if episode %}
+<a href="/podcast/">&larr; Back to Podcast</a>
+<h1>{{ episode.label }}</h1>
+<section class="panel">
+{% if episode.active %}
+<h2>Generating episode</h2>
+<p role="status">{{ progress or 'Preparing the voices' }}</p>
+<progress aria-label="Rendering"></progress>
+{% elif ready %}
+<h2>Episode ready</h2>
+<audio controls preload="metadata" src="/podcast/episode/{{ episode.id }}/episode.mp3"></audio>
+{% else %}
+<h2>Render {{ episode.status }}</h2>
+<p>Check the Kokoro files and FFmpeg installation, then use the transcript to try again.</p>
+{% endif %}
+<div class="actions">
+{% if ready %}<a class="button primary" download href="/podcast/episode/{{ episode.id }}/episode.mp3">Download MP3</a>{% endif %}
+<a class="button" download href="/podcast/episode/{{ episode.id }}/transcript.txt">Download transcript</a>
+</div>
+</section>
+{% else %}
+<h1>Podcast</h1>
+<p class="lede">Draft a conversation from a topic or paste your own two-host script below.</p>
+{% if error %}<p class="banner warn-box" role="alert">{{ error }}</p>{% endif %}
+<details class="panel" {% if not script %}open{% endif %}>
+<summary><strong>Start with a topic</strong></summary>
+<form action="/podcast/draft" method="post">
+<label>Topic or brief<textarea name="topic" required maxlength="2000" rows="3" placeholder="How small habits shape a creative routine">{{ topic }}</textarea></label>
+<div class="row">
+<label>Target length<select name="minutes">{% for n in [1,3,5,10] %}<option value="{{ n }}" {% if n == minutes|default(3) %}selected{% endif %}>{{ n }} minute{% if n != 1 %}s{% endif %}</option>{% endfor %}</select></label>
+<button type="submit" data-working="Writing conversation...">Draft with Codex</button>
+</div>
+<p class="hint">Uses your Codex account and replaces the current script. Review the draft before recording.</p>
+</form>
+</details>
+<form class="panel" action="/podcast/render" method="post">
+<h2>Episode script</h2>
+<label>Episode title<input type="text" required name="title" maxlength="120" value="{{ title }}" placeholder="Give your episode a title"></label>
+<label>Conversation<textarea name="script" required maxlength="60000" rows="10" placeholder="Alex: Where do your best ideas come from?&#10;Sam: Usually on a long walk.">{{ script }}</textarea></label>
+<p class="hint">Use two names and one turn per line. Only the words after each colon are spoken.</p>
+<h2>Host voices</h2>
+{% if not voices %}<p role="alert">Install Kokoro under <a href="/instagram/settings#local-models">Local models</a>, then refresh.</p>{% endif %}
+<div class="voice-grid">
+{% for field, selected in [('first',first),('second',second)] %}
+<div class="voice-card">
+<label><span data-host>Host {{ loop.index }}</span>
+<select name="{{ field }}" required>{% for voice in voices %}<option {% if voice == selected %}selected{% endif %}>{{ voice }}</option>{% endfor %}</select></label>
+<div class="row"><button type="button" data-preview {% if not voices %}disabled{% endif %}>Preview voice</button></div>
+<audio hidden controls></audio><span role="status"></span>
+</div>
+{% endfor %}
+</div>
+<div class="actions"><button type="submit" class="primary" data-working="Starting render..." {% if not voices %}disabled{% endif %}>Generate episode</button>
+<span class="hint">Local recording with Kokoro</span></div>
+</form>
+<section class="panel" id="episodes">
+<h2>Episodes</h2>
+{% for job in episodes %}
+<p><a href="/podcast/episode/{{ job.id }}">{{ job.label }}</a> &middot; {{ job.status }} &middot; {{ job.started_at[:10] }}</p>
+{% else %}<p>Your recordings will appear here.</p>{% endfor %}
+</section>
+{% endif %}
+</main>
+</body>
+</html>

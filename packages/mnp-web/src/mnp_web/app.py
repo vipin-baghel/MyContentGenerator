@@ -382,6 +382,7 @@ def create_app(
         edit,
         library,
         new,
+        outputs,
         presets,
         produce,
         rework,
@@ -395,6 +396,7 @@ def create_app(
     app.state.library_url = library_prefix + "/"
     app.state.templates.env.globals["library_url"] = app.state.library_url
     app.include_router(library.router, prefix=library_prefix)
+    app.include_router(outputs.router)
     app.include_router(produce.router)
     app.include_router(settings_screen.router)
     # Before the Story screen: its `/story/{path}` takes any path, and would

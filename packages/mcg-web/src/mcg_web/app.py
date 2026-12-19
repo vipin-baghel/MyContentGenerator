@@ -178,6 +178,7 @@ def create_app(
 
         return cached(f"voices:{directory}", make)
 
+    app.state.voices = voices
     preview_lock = Lock()
 
     @app.post("/settings/voices/{target}/{action}")

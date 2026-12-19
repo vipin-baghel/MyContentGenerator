@@ -1,6 +1,6 @@
 # MyContentGenerator
 
-Choose **Instagram** for quote posts and reels or **Manhua** for long-form illustrated stories and narrated video chapters. Both run from one local web server and one Python 3.13 environment. Writing uses your selected provider account. Manhua also supports optional paid media services. Review the selected providers before generating.
+Choose **Instagram** for quote posts and reels, **Manhua** for illustrated video chapters, **Podcast** for two-host audio episodes or **Kids Stories** for narrated cartoons. All four run from one local web server and one Python 3.13 environment. Writing uses your selected provider account. Manhua also supports optional paid media services. Review the selected providers before generating.
 
 ## Start the app
 
@@ -12,7 +12,7 @@ python -V
 mcg-web serve
 ```
 
-Open [MyContentGenerator](http://127.0.0.1:8090/). The launcher and both workspaces follow your system light or dark theme. Select the MyContentGenerator logo to switch workspaces. For an existing Instagram-only installation, activate its environment and run `python -m pip install -r requirements.txt` once before starting the server.
+Open [MyContentGenerator](http://127.0.0.1:8090/). The launcher and all four workspaces follow your system light or dark theme. Select the MyContentGenerator logo to switch workspaces. For an existing Instagram-only installation, activate its environment and run `python -m pip install -r requirements.txt` once before starting the server.
 
 [Preview Kokoro voices](http://127.0.0.1:8090/instagram/settings#voice-list) and save separate defaults for new Instagram reels and Manhua productions. Browse [Instagram background styles](http://127.0.0.1:8090/instagram/settings#background-styles) to see which looks use a local image model.
 
@@ -20,10 +20,20 @@ Open [MyContentGenerator](http://127.0.0.1:8090/). The launcher and both workspa
 | --- | --- | --- | --- |
 | Instagram | [Batches](http://127.0.0.1:8090/instagram/) | [Batch runs](http://127.0.0.1:8090/instagram/jobs) | [Local models](http://127.0.0.1:8090/instagram/settings) |
 | Manhua | [Stories](http://127.0.0.1:8090/manhua/) | [Story runs](http://127.0.0.1:8090/runs) | [Media providers](http://127.0.0.1:8090/settings) |
+| Podcast | [New episode](http://127.0.0.1:8090/podcast/) | [Episodes](http://127.0.0.1:8090/podcast/#episodes) | [Local models](http://127.0.0.1:8090/instagram/settings#local-models) |
+| Kids Stories | [New story](http://127.0.0.1:8090/kids/) | [Storybooks](http://127.0.0.1:8090/kids/#library) | [Local models](http://127.0.0.1:8090/instagram/settings#local-models) |
+
+### Kids Stories
+
+Open [Kids Stories](http://127.0.0.1:8090/kids/), choose a target length and orientation, then draft with Codex or paste the full story. Review the text and select a narrator. The studio plans the animation from your final text and renders locally with Kokoro and FFmpeg. See the [Kids Stories walkthrough](USAGE.md#kids-stories-workflow).
+
+### Podcast
+
+Open [Podcast](http://127.0.0.1:8090/podcast/) to draft a conversation with Codex or paste your own script. Choose two local Kokoro voices and render an MP3. See the [podcast walkthrough](USAGE.md#podcast-workflow).
 
 ### Manhua
 
-Start from a premise, review the outline, develop chapters, validate the story and review production before rendering. The story library, production projects and job records stay separate from Instagram batches. See [the Manhua walkthrough](USAGE.md#manhua-workflow). The original repository is not required.
+Start from a premise, review the outline, develop chapters, validate the story and review production before rendering. Watch completed videos and download files in [Outputs](http://127.0.0.1:8090/outputs). The story library, production projects and job records stay separate from Instagram batches. See [the Manhua walkthrough](USAGE.md#manhua-workflow). The original repository is not required.
 
 ## Instagram
 
@@ -63,7 +73,7 @@ They communicate only through `piece.json` — the contract you can review and e
 | Generate backgrounds | ComfyUI Portable with SaveImageWebsocket, NVIDIA GPU (tested with 4 GB VRAM) and the selected workflow's weights |
 | Narrate and assemble reels | Kokoro model and voices, FFmpeg and FFprobe on PATH |
 
-Set **Model download folder** at the top of **Local models** to choose a shared location for Instagram and Manhua. Saving changes where both workflows look for files and leaves existing files in place.
+Set **Model download folder** at the top of **Local models** to choose a shared location for all four workspaces. Saving changes where they look for files and leaves existing files in place.
 
 Track each download directly in **Local models**. The progress bar changes to **Installed** after verification, and failed downloads offer **Retry** on the same page.
 
@@ -103,9 +113,11 @@ packages/mnp-*/         Manhua story, media, command and web packages
 manhua/                 Manhua regression suite and historical reference guides
 packages/mcg-core/      shared Codex client, models, config, layout, infra, C:\AI path resolution
 packages/mcg-content/   LLM providers (codex_cli, claude_cli, antigravity_cli), suggest/select/plan, gates
-packages/mcg-produce/   ComfyUI client + workflows, Kokoro TTS, typography, post/reel assembly, export
+packages/mcg-produce/   ComfyUI client + workflows, Kokoro TTS, typography, post/reel assembly, podcast rendering, export
 packages/mcg-web/       FastAPI + Jinja operator UI
 config/                 example settings and local overrides
+kids-stories/           private cartoon videos, narration, scene images and scripts (gitignored)
+podcasts/               local episode audio, scripts and voice assignments (gitignored)
 batches/                one folder per batch (gitignored)
 tests/                  offline test suite
 ```
