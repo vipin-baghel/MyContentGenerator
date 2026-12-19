@@ -12,7 +12,9 @@ python -V
 mcg-web serve
 ```
 
-Open [MyContentGenerator](http://127.0.0.1:8090/). Use the brand link to switch workspaces. For an existing Instagram-only installation, activate its environment and run `python -m pip install -r requirements.txt` once before starting the server.
+Open [MyContentGenerator](http://127.0.0.1:8090/). The launcher and both workspaces follow your system light or dark theme. Select the MyContentGenerator logo to switch workspaces. For an existing Instagram-only installation, activate its environment and run `python -m pip install -r requirements.txt` once before starting the server.
+
+[Preview Kokoro voices](http://127.0.0.1:8090/instagram/settings#voice-list) and save separate defaults for new Instagram reels and Manhua productions. Browse [Instagram background styles](http://127.0.0.1:8090/instagram/settings#background-styles) to see which looks use a local image model.
 
 | Workspace | Start here | Progress | Configuration |
 | --- | --- | --- | --- |

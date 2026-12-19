@@ -1,4 +1,5 @@
 id: city_night_rain
+description: Neon lights reflect on wet streets after dark.
 label: City night rain
 prompt: >-
   {subject}, rainy city at night, neon reflections on wet streets, bokeh,

@@ -2,6 +2,8 @@
 
 One local server hosts Instagram and Manhua. Start at the chooser and switch workflows using the brand link. Each library and run history is independent.
 
+The launcher and both workspaces follow your system color scheme. The top bar highlights the current screen. On a phone, swipe the navigation row to reach more screens. In Instagram Settings, use the section links to jump to local models, machine checks, writers, voices or background styles. Open a run to see its log and expand **Terminal command** to copy the command.
+
 ## One-time setup
 
 Run PowerShell from the repository root. If `.venv` already works, skip to [the web UI](#the-web-ui). A fresh checkout needs 64-bit Python 3.13 installed alongside any other Python versions. The local `.runtime` folder is excluded from Git. Keep it if your environment uses it. Select `.venv\Scripts\python.exe` as your IDE interpreter.
@@ -48,6 +50,8 @@ Preview a story plan from PowerShell without generating a story or calling a wri
 mnp-story generate --premise "A mapmaker charts the dreams of a city." --provider codex_cli --dry-run --json
 ```
 
+The Manhua story generator accepts a minimum of 10 minutes per part. For a short test, use a 10-minute duration and a 5-minute chapter length. Check the plan with `--dry-run` first. To resume an interrupted writing run, repeat its original command with `--resume` and the same output directory.
+
 Stories live under `stories/`, media projects under `projects/` and local Manhua settings, presets and run logs under `.mnp-web/`. Back up these folders and the private name list separately. Until you save a model folder, the unified server uses the Instagram AI root for Manhua unless `MNP_LOCAL_AI_DIR` overrides it. Configure optional provider credentials locally. The migration does not copy old credentials, stories or output files.
 
 ## Instagram workflow
@@ -80,6 +84,11 @@ llm:
 `codex-default` uses the CLI's built-in model choice. Use `--model` for a specific model. The provider ignores user configuration for writing calls and uses your existing login. On Windows it prefers the VS Code extension's native executable over an npm wrapper. Set `CODEX_BINARY` to a full executable path to override discovery.
 
 ## Local models
+
+To choose narration, open [Voices](http://127.0.0.1:8090/instagram/settings#voice-list) after installing both Kokoro files. Select a voice in the Instagram or Manhua card, then press **Preview**. The sample runs locally and may take a few seconds. Listen again with the audio controls or try another voice. Previewing leaves both defaults unchanged.
+
+- **Use for Instagram** sets the default for newly planned reels. Existing reels keep their voice. The local preference in `.mcg/instagram-voice.txt` overrides `tts.voice` for the default configuration. Explicit CLI config files keep their own settings.
+- **Use for Manhua** selects Kokoro and saves the voice in `.mnp-web/produce.yaml` for future productions. You can also preview voices and switch providers under **Manhua Settings** > **Narration**.
 
 The **4 GB VRAM** label refers to the bundled Instagram workflows tested on an RTX 3050 Laptop. Kokoro runs on the CPU. Disk sizes in the table below do not predict GPU memory use. Expand **Compare image models for GPUs above 4 GB** for optional workflows, published peak memory figures and links to the benchmark configurations. These alternatives require separate integration.
 
@@ -200,6 +209,7 @@ up automatically. The most useful keys:
 | `comfyui.workflow` | `zimage_turbo` | `sd15` for an illustrated look |
 | `post.size` | `[1080, 1350]` | `[1080, 1080]`, `[1080, 1440]` |
 
+Open [Instagram background styles](http://127.0.0.1:8090/instagram/settings#background-styles) to browse simple backgrounds and AI-generated scenes. Each built-in style describes the look and suggests themes. The planner chooses styles automatically. Expand **Image models and technical details** to see the preset IDs and workflows.
+
 Style presets live in `packages/mcg-core/src/mcg_core/data/styles/`. To add
-your own, drop a YAML file in `config/styles/`. `mcg-produce styles` lists
-them.
+your own, drop a YAML file in `config/styles/`. Include an optional `description` for the style card. `mcg-produce styles` lists the presets and `mcg-produce styles --json` returns the catalog used by Settings.

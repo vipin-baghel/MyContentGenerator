@@ -2,7 +2,7 @@
 {% block title %}{{ piece.piece_id }} · MyContentGenerator{% endblock %}
 {% block content %}
 <p class="crumbs"><a href="{{ prefix }}/batch/{{ view.name }}">← {{ view.name }}</a></p>
-<div class="head-row">
+<div class="page-head">
   <div>
     <h1>{{ piece.piece_id }}</h1>
     <div class="meta">
@@ -18,7 +18,7 @@
 </div>
 
 {% for job in active %}
-<div class="running-banner" data-root="{{ prefix }}" data-follow="{{ job.id }}">
+<div class="banner running" data-root="{{ prefix }}" data-follow="{{ job.id }}">
   <div><strong>{{ job.label }}</strong> is running… <a href="{{ prefix }}/jobs/{{ job.id }}">open the run</a></div>
   <pre class="log small" data-log></pre>
 </div>
@@ -116,8 +116,8 @@
 
     {% if piece.reel %}
     <h3>Reel</h3>
-    <table class="table beats">
-      <tr><th>Beat</th><th>Spoken</th><th>On screen</th><th>Image subject</th></tr>
+    <div class="table-wrap"><table class="table beats">
+      <thead><tr><th>Beat</th><th>Spoken</th><th>On screen</th><th>Image subject</th></tr></thead>
       {% for b in piece.reel.beats %}
       <tr class="role-{{ b.role }}">
         <td><strong>{{ b.id }}</strong><br><span class="hint">{{ b.role }}</span></td>
@@ -130,7 +130,7 @@
         <td>{% if b.image_subject is not none %}<textarea name="beat_{{ b.id }}_subject" rows="3">{{ b.image_subject }}</textarea>{% else %}<span class="hint">reuses the previous image</span>{% endif %}</td>
       </tr>
       {% endfor %}
-    </table>
+    </table></div>
     <label>Cover text <input type="text" name="cover_text" value="{{ piece.reel.cover.text }}"></label>
     <label>Caption <textarea name="reel_caption" rows="6">{{ piece.reel.caption }}</textarea></label>
     <label>Hashtags <input type="text" name="reel_hashtags" value="{{ piece.reel.hashtags|join(' ') }}"></label>

@@ -62,7 +62,6 @@ CANNED = {
             )
         ]
     ),
-    ("mcg-produce", "styles"): "  stoic_marble ...\n",
 }
 
 
@@ -82,6 +81,28 @@ def client(tmp_path, monkeypatch):
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
         yield TestClient(app, follow_redirects=False)
+
+
+def test_shared_theme_and_navigation(client):
+    assert ".brand-mark" in client.get("/static/app.css").text
+    for path in ("/", "/new", "/settings", "/jobs"):
+        page = client.get(path).text
+        assert 'href="/static/app.css"' in page
+        assert 'class="topbar"' in page and 'href="#main"' in page
+        assert f'href="{path}" aria-current="page"' in page
+
+
+def test_background_styles(client, tmp_path):
+    folder = tmp_path / "config" / "styles"
+    folder.mkdir(parents=True)
+    (folder / "custom.yaml").write_text("id: custom\nlabel: Soft light\nkind: gradient\n")
+    page = client.get("/settings").text.split('id="background-styles"')[1]
+    cards, details = page.split('<details class="style-details">')
+    assert "Simple backgrounds" in cards and "AI-generated scenes" in cards
+    assert "Soft light" in cards and "Any theme" in cards
+    assert "City night rain" in cards and "Neon lights" in cards and "Ambition" in cards
+    assert "city_night_rain" not in cards and "city_night_rain" in details
+    assert "Z-Image Turbo" in details and "SD 1.5" in details
 
 
 def planned(tmp_path, config, fake_provider, name="b1"):

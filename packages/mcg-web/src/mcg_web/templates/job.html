@@ -1,7 +1,8 @@
 {% extends "base.html" %}
 {% block title %}{{ job.label }} · MyContentGenerator{% endblock %}
 {% block content %}
-<div class="head-row">
+<nav class="crumbs"><a href="{{ prefix }}/jobs">Back to runs</a></nav>
+<div class="page-head">
   <div>
     <h1>{{ job.label or job.args[0] }}</h1>
     <div class="meta">
@@ -16,8 +17,9 @@
   </form>
   {% endif %}
 </div>
-<p class="hint">The same run from a terminal:</p>
-<pre class="cmd">{{ job.command_line }}</pre>
+<details class="run-command"><summary>Terminal command</summary>
+<pre class="cmd">{{ job.command_line }}</pre></details>
+<h2>Run log</h2>
 <pre class="log" {% if job.active %}data-root="{{ prefix }}" data-follow="{{ job.id }}" data-then="{{ prefix }}{{ job.then }}"{% endif %} data-log>{{ log }}</pre>
 {% if not job.active and job.then %}<p><a class="button primary" href="{{ prefix }}{{ job.then }}">Continue →</a></p>{% endif %}
 {% endblock %}

@@ -1,5 +1,6 @@
 """Adapt the shared Codex transport to the story engine's accounting and retries."""
 
+from copy import deepcopy
 from dataclasses import asdict
 
 from mnp_core.infra.errors import (
@@ -15,6 +16,27 @@ from mcg_core.infra import errors as shared
 from mnp_story.providers.llm.base import register
 
 
+def _strict_schema(schema: dict) -> dict:
+    """Codex requires all declared properties, including nested model defaults."""
+
+    def visit(node):
+        node.pop("default", None)
+        if node.get("type") == "object":
+            fields = node.get("properties", {})
+            node["required"] = list(fields)
+            node["additionalProperties"] = False
+            for field in fields.values():
+                visit(field)
+        if "items" in node:
+            visit(node["items"])
+        for option in node.get("anyOf", []):
+            visit(option)
+
+    result = deepcopy(schema)
+    visit(result)
+    return result
+
+
 @register("codex_cli")
 class StoryCodex:
     name = "codex_cli"
@@ -25,11 +47,13 @@ class StoryCodex:
         except shared.ConfigError as exc:
             raise ConfigError(str(exc)) from exc
 
-    def complete_json(self, *, model, **kwargs):
+    def complete_json(self, *, model, schema, **kwargs):
         if model.startswith(("claude-", "gemini-")):
             model = "codex-default"
         try:
-            result = self.client.complete_json(model=model, **kwargs)
+            result = self.client.complete_json(
+                model=model, schema=_strict_schema(schema), **kwargs
+            )
         except shared.ConfigError as exc:
             raise ConfigError(str(exc)) from exc
         except shared.ProviderTimeout as exc:

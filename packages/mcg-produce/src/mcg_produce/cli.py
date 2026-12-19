@@ -131,7 +131,16 @@ def _reseed(piece, slot: str) -> None:
 
 def cmd_voices(args: argparse.Namespace) -> int:
     config = _config(args)
+    config = with_overrides(
+        config,
+        {"paths.kokoro_dir": args.model_dir, "tts.speed": args.speed, "tts.lang": args.lang},
+    )
     voice = Voice(config)
+    if args.preview:
+        if not args.sample or not args.output:
+            raise ConfigError("--preview requires --sample and --output")
+        voice.speak(args.sample, args.output, voice=args.preview, pad=False)
+        return 0
     voices = voice.voices()
     if args.sample:
         folder = Path(config.paths.workspace) / "voices"
@@ -160,7 +169,17 @@ def cmd_doctor(args: argparse.Namespace) -> int:
 
 def cmd_styles(args: argparse.Namespace) -> int:
     config = _config(args)
-    for s in load_styles().values():
+    presets = load_styles().values()
+    if args.json:
+        rows = []
+        for style in presets:
+            row = style.model_dump(include={"id", "label", "description", "kind", "moods"})
+            if style.kind == "diffusion":
+                row["workflow"] = style.workflow or config.comfyui.workflow
+            rows.append(row)
+        print(json.dumps({"presets": rows, "workflows": sorted(load_workflows())}))
+        return 0
+    for s in presets:
         workflow = s.workflow or (config.comfyui.workflow if s.kind == "diffusion" else "—")
         print(f"  {s.id:<24} {s.kind:<9} {workflow:<13} moods: {', '.join(s.moods)}")
     print("\n  workflows: " + ", ".join(sorted(load_workflows())))
@@ -211,6 +230,11 @@ def build_parser() -> argparse.ArgumentParser:
     p = sub.add_parser("voices", help="list Kokoro voices, or write a sample of each")
     p.add_argument("--sample", help="text to speak in each voice")
     p.add_argument("--filter", help="voice prefixes, e.g. am_,bm_")
+    p.add_argument("--preview", help="one exact voice ID to sample")
+    p.add_argument("--output", type=Path, help="preview WAV file")
+    p.add_argument("--model-dir")
+    p.add_argument("--speed", type=float)
+    p.add_argument("--lang")
     p.set_defaults(func=cmd_voices)
 
     p = sub.add_parser("doctor", help="check C:\\AI, ComfyUI, Kokoro, FFmpeg and fonts")
@@ -218,6 +242,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.set_defaults(func=cmd_doctor)
 
     p = sub.add_parser("styles", help="list style presets and workflows")
+    p.add_argument("--json", action="store_true")
     p.set_defaults(func=cmd_styles)
     return parser
 

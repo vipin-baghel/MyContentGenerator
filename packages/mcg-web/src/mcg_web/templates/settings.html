@@ -2,6 +2,14 @@
 {% block title %}Settings · MyContentGenerator{% endblock %}
 {% block content %}
 <h1>Settings</h1>
+<p class="lede">Manage shared models and voices, check your setup and explore Instagram styles.</p>
+<nav class="tabs parts" aria-label="Settings sections">
+  <a href="#local-models">Local models</a>
+  <a href="#machine-checks">This machine</a>
+  <a href="#writers">Writers</a>
+  <a href="#voice-list">Voices</a>
+  <a href="#background-styles">Background styles</a>
+</nav>
 <section class="panel" id="local-models" data-root="{{ prefix }}">
   <h2>Local models</h2>
   <form method="post" action="{{ prefix }}/settings/model-folder" class="row">
@@ -67,7 +75,7 @@
     <p class="hint">VRAM is GPU memory. Download sizes above are disk space.
       Peak usage depends on resolution, precision, batch size and how much work moves to system memory.
       Leave room for the display and other apps.</p>
-    <table class="table">
+    <div class="table-wrap"><table class="table">
       <thead><tr><th scope="col">Local model</th><th scope="col">VRAM</th><th scope="col">When to consider it</th></tr></thead>
       <tbody>
         <tr><td>FLUX.2 [klein] 4B</td>
@@ -83,7 +91,7 @@
           <td>Detailed backgrounds with complex lighting and composition.
             <a href="https://huggingface.co/blog/diffusers-quantization" target="_blank" rel="noopener noreferrer">H100 benchmark</a></td></tr>
       </tbody>
-    </table>
+    </table></div>
     <p class="hint">The two benchmarks used 1024 &times; 1024 images in Diffusers.
       These figures describe specific runs, not minimum GPU capacities or guaranteed ComfyUI results.</p>
   </details>
@@ -91,32 +99,101 @@
 <section class="panel" id="machine-checks">
   <h2>This machine</h2>
   <p class="hint">From <code>mcg-produce doctor</code>. Only explicit downloads add model files.</p>
-  <table class="table">
+  <div class="table-wrap"><table class="table">
     {% for c in checks %}
     <tr><td><span class="pill {{ 'st-done' if c.ok else ('st-failed' if c.required else 'st-lost') }}">{{ 'ok' if c.ok else ('missing' if c.required else 'optional') }}</span></td>
       <td>{{ c.name }}</td><td class="small">{{ c.detail }}</td></tr>
     {% endfor %}
-  </table>
+  </table></div>
 </section>
-<section class="panel">
+<section class="panel" id="writers">
   <h2>Writers</h2>
-  <table class="table">
+  <div class="table-wrap"><table class="table">
     {% for p in providers %}
     <tr><td><span class="pill {{ 'st-done' if p.ready else 'st-failed' }}">{{ 'ready' if p.ready else 'not ready' }}</span></td>
       <td>{{ p.label }}{% if p.default %} <span class="hint">(default)</span>{% endif %}</td>
       <td class="small">{{ p.detail }}<br>bills {{ p.bills }}</td></tr>
     {% endfor %}
-  </table>
+  </table></div>
 </section>
 <section class="panel" id="voice-list">
   <h2>Voices</h2>
-  <p class="small">{{ voices|join(", ") }}</p>
-  <p class="hint">Default voice and everything else: <code>config/mcg.yaml</code> (see <code>config/mcg.example.yaml</code>).</p>
+  <p class="hint">Listen to a short local sample before saving. Each workspace has its own default.</p>
+  {% set accents = dict(a="American", b="British", e="Spanish", f="French", h="Hindi", i="Italian", j="Japanese", p="Brazilian Portuguese", z="Mandarin") %}
+  <div class="voice-grid">
+    {% for target, (profile, choices) in speakers.items() %}
+    <div class="voice-card" data-narrator="{{ prefix }}/settings/voices/{{ target }}">
+      <h3>{{ target|capitalize }}</h3>
+      {% if not profile %}
+      <p>Check <a href="/settings">Manhua narration settings</a> to load voices.</p>
+      {% else %}
+      <div class="small">Current &middot; <strong data-current>{{ profile.voice if profile.provider == "kokoro" else profile.provider }}</strong></div>
+      {% if choices %}
+      <label for="voice-{{ target }}">Kokoro voice &middot; {{ profile.speed }}&times;</label>
+      <select id="voice-{{ target }}" name="voice">
+        {% if profile.voice not in choices %}<option value="" selected disabled>Choose an installed voice</option>{% endif %}
+        {% for v in choices %}
+        <option value="{{ v }}"{% if profile.voice == v %} selected{% endif %}>{{ v[3:]|title }} &middot; {{ accents.get(v[0], v[0]) }} &middot; {{ 'Female' if v[1]=='f' else 'Male' }} ({{ v }})</option>
+        {% endfor %}
+      </select>
+      <div class="row">
+        <button type="button" class="button" data-listen>Preview</button>
+        <button type="button" class="button primary" data-save-voice>Use for {{ profile.name }}</button>
+      </div>
+      <audio controls hidden aria-label="{{ profile.name }} preview"></audio>
+      <div class="hint" data-feedback role="status"></div>
+      <small class="hint">{{ "Applies to newly planned reels." if target == "instagram" else "Saving selects Kokoro for future productions." }}</small>
+      {% else %}
+      <p class="hint">No voices available. Check both Kokoro files in <a href="#local-models">Local models</a>.</p>
+      {% endif %}
+      {% endif %}
+    </div>
+    {% endfor %}
+  </div>
 </section>
-<section class="panel">
-  <h2>Style presets and workflows</h2>
-  <pre class="cmd">{{ styles }}</pre>
+<section class="panel" id="background-styles">
+  <h2>Instagram background styles</h2>
+  {% if styles and styles.presets %}
+  <p>The planner picks a background for each quote and varies the look across your posts and reels.</p>
+  {% for kind, title, note in [
+    ("gradient", "Simple backgrounds", "The app blends colors directly. No image model is needed."),
+    ("diffusion", "AI-generated scenes", "ComfyUI creates a new image for each scene using a local model.")
+  ] %}
+    {% set group = styles.presets|selectattr("kind", "equalto", kind)|list %}
+    {% if group %}
+    <h3>{{ title }}</h3>
+    <p class="hint">{{ note }}</p>
+    <div class="grid style-grid">
+      {% for style in group %}
+      <article class="card style-card">
+        <h4>{{ style.label }}</h4>
+        {% if style.description %}<p>{{ style.description }}</p>{% endif %}
+        {% set moods = style.moods|reject("equalto", "any")|list %}
+        <div class="style-moods" aria-label="Suggested themes">
+          {% for mood in moods %}<span>{{ mood|replace("_", " ")|capitalize }}</span>
+          {% else %}<span>Any theme</span>{% endfor %}
+        </div>
+      </article>
+      {% endfor %}
+    </div>
+    {% endif %}
+  {% endfor %}
+  <details class="style-details">
+    <summary>Image models and technical details</summary>
+    <p>Supported workflows &middot; {% for key in styles.workflows %}{{ names.get(key, key) }}{{ ", " if not loop.last }}{% endfor %}</p>
+    <div class="table-wrap"><table class="table">
+      <thead><tr><th>Style</th><th>Preset ID</th><th>Workflow</th></tr></thead>
+      <tbody>{% for style in styles.presets %}
+        <tr><td>{{ style.label }}</td><td><code>{{ style.id }}</code></td>
+          <td>{{ names.get(style.workflow, style.workflow) if style.workflow else "No model needed" }}</td></tr>
+      {% endfor %}</tbody>
+    </table></div>
+  </details>
+  {% else %}
+  <p class="hint">Could not load background styles. Check the files in <code>config/styles/</code> and refresh.</p>
+  {% endif %}
 </section>
 <p class="hint">Batches: <code>{{ root }}</code> · working directory: <code>{{ cwd }}</code></p>
+<script src="{{ prefix }}/static/voices.js" defer></script>
 <script src="{{ prefix }}/static/models.js" defer></script>
 {% endblock %}

@@ -9,7 +9,8 @@
   </label>
 {% endmacro %}
 {% block content %}
-<div class="head-row">
+<nav class="crumbs"><a href="{{ prefix }}/">Back to library</a></nav>
+<div class="page-head">
   <div>
     <h1>{{ view.name }}</h1>
     <div class="meta">
@@ -25,10 +26,10 @@
     </div>
   </div>
 </div>
-{% if view.problem %}<pre class="flash bad">{{ view.problem }}</pre>{% endif %}
+{% if view.problem %}<pre class="banner problem">{{ view.problem }}</pre>{% endif %}
 
 {% for job in active %}
-<div class="running-banner" data-root="{{ prefix }}" data-follow="{{ job.id }}">
+<div class="banner running" data-root="{{ prefix }}" data-follow="{{ job.id }}">
   <div><strong>{{ job.label }}</strong> is running… <a href="{{ prefix }}/jobs/{{ job.id }}">open the run</a></div>
   <pre class="log small" data-log></pre>
 </div>
@@ -38,7 +39,7 @@
 {% if view.candidates and not view.selection %}
 <section class="panel">
   <h2>Pick the quotes to make</h2>
-  <p class="lead">Tick the ones you want. You can reword any of them before locking — your wording is then locked
+  <p class="lede">Tick the ones you want. You can reword any of them before locking — your wording is then locked
     exactly. Or tick a few and ask for more like them.</p>
   <form method="post" action="{{ prefix }}/batch/{{ view.name }}/select">
     <div class="grid candidates">
@@ -112,7 +113,8 @@
 {# ---- pieces ------------------------------------------------------------ #}
 {% if view.pieces %}
 <section class="panel">
-  <div class="head-row">
+  <nav class="crumbs"><a href="{{ prefix }}/">Back to library</a></nav>
+<div class="page-head">
     <h2>Pieces</h2>
     <form method="post" action="{{ prefix }}/batch/{{ view.name }}/produce">
       <button class="button {{ 'primary' if view.stage == 'produce' }}" type="submit" {% if active %}disabled{% endif %}>
@@ -147,8 +149,8 @@
 {% if view.summary %}
 <section class="panel">
   <h2>Last production</h2>
-  <table class="table">
-    <tr><th>Piece</th><th>Status</th><th>Reel</th><th>Contrast</th><th>Notes</th></tr>
+  <div class="table-wrap"><table class="table">
+    <thead><tr><th>Piece</th><th>Status</th><th>Reel</th><th>Contrast</th><th>Notes</th></tr></thead>
     {% for p in view.summary.pieces %}
     <tr>
       <td>{{ p.piece_id }}</td><td><span class="pill st-{{ p.status }}">{{ p.status }}</span></td>
@@ -157,7 +159,7 @@
       <td class="small">{{ p.reason }} {{ p.notes|join("; ") }}</td>
     </tr>
     {% endfor %}
-  </table>
+  </table></div>
   <p class="hint">Finished {{ view.summary.finished_at }} · ComfyUI {{ view.summary.comfyui or "not used" }} ·
     upload-ready files in <code>{{ view.path }}\export</code></p>
 </section>

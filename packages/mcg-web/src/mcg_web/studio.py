@@ -7,14 +7,14 @@ from urllib.parse import urlparse
 from fastapi import FastAPI
 from fastapi.responses import HTMLResponse
 from mnp_web.app import create_app as create_manhua
-from mnp_web.produce_settings import config_args
+from mnp_web.produce_settings import SettingsRefused, config_args, save_narration
 from mnp_web.producecli import ProduceCLIError
 from mnp_web.programs import PRODUCE_COMMANDS
 from mnp_web.settings import load_settings
 
 from mcg_core.config import load_config, local_ai_dir
 from mcg_core.model_root import saved_root
-from mcg_web.app import HERE, Settings, create_app
+from mcg_web.app import HERE, Narrator, Settings, create_app
 
 
 def create_studio(settings: Settings, *, port: int = 8090) -> FastAPI:
@@ -69,8 +69,42 @@ def create_studio(settings: Settings, *, port: int = 8090) -> FastAPI:
         app.state.produce_cli.env.update(options.child_env)
         app.state.produce_cli.forget()
 
+    def manhua_narrator() -> Narrator | None:
+        cli = app.state.produce_cli
+        payload, code = cli.run(["config", "--json", *config_args(options.workspace)])
+        if code:
+            return None
+        tts = payload["config"]["tts"]
+        local = tts["kokoro"]
+
+        def save(voice: str) -> None:
+            try:
+                save_narration(options.workspace, cli, provider="kokoro", voice=voice)
+            except SettingsRefused as exc:
+                raise ValueError(str(exc)) from exc
+
+        return Narrator(
+            "Manhua",
+            tts["provider"],
+            local["voice"],
+            local["speed"],
+            local["lang"],
+            Path(local["model_dir"] or options.local_ai_dir / "kokoro"),
+            save,
+        )
+
+    def read_manhua() -> Narrator | None:
+        try:
+            return manhua_narrator()
+        except ProduceCLIError:
+            return None
+
     instagram = create_app(
-        settings, prefix="/instagram", shared_models=shared_models, root_changed=root_changed
+        settings,
+        manhua=read_manhua,
+        prefix="/instagram",
+        shared_models=shared_models,
+        root_changed=root_changed,
     )
     app.mount("/instagram", instagram, name="instagram")
     app.state.instagram = instagram

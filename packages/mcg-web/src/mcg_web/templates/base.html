@@ -3,25 +3,28 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
   <title>{% block title %}MyContentGenerator{% endblock %}</title>
+  <link rel="stylesheet" href="/static/app.css">
   <link rel="stylesheet" href="{{ prefix }}/static/style.css">
   <script src="{{ prefix }}/static/app.js" defer></script>
 </head>
 <body>
-  <header class="top">
-    <a class="brand" href="/">MyContentGenerator</a>
-    <nav>
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="topbar">
+    <a class="brand" href="/"><span class="brand-mark" aria-hidden="true">M</span>MyContentGenerator</a>
+    <nav aria-label="Instagram screens">
       {% if prefix %}<a href="/manhua/">Manhua</a>{% endif %}
-      <a href="{{ prefix }}/">Library</a>
-      <a href="{{ prefix }}/new">New batch</a>
-      <a href="{{ prefix }}/jobs">Runs{% if running %} <span class="pill live">{{ running|length }} running</span>{% endif %}</a>
-      <a href="{{ prefix }}/settings">Settings</a>
+      {% for key, path, label in [("library", "/", "Library"), ("new", "/new", "New batch"), ("jobs", "/jobs", "Runs"), ("settings", "/settings", "Settings")] %}
+      <a href="{{ prefix }}{{ path }}"{% if screen == key %} aria-current="page"{% endif %}>{{ label }}{% if key == "jobs" and running %} <span class="pill live">{{ running|length }} running</span>{% endif %}</a>
+      {% endfor %}
     </nav>
   </header>
-  <main>
-    {% if msg %}<div class="flash ok">{{ msg }}</div>{% endif %}
-    {% if err %}<pre class="flash bad">{{ err }}</pre>{% endif %}
+  <main id="main">
+    {% if msg %}<div class="banner ok" role="status">{{ msg }}</div>{% endif %}
+    {% if err %}<div class="banner problem" role="alert">{{ err }}</div>{% endif %}
     {% block content %}{% endblock %}
   </main>
+  <footer class="footer">Instagram &middot; <a href="{{ prefix }}/">Batch library</a> &middot; <a href="{{ prefix }}/jobs">Runs</a>{% if prefix %} &middot; <a href="/">Switch workspace</a>{% endif %}</footer>
 </body>
 </html>

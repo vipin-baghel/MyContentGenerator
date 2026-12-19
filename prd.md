@@ -3,12 +3,12 @@
 **Project:** Instagram and Manhua creation studio
 **Project name:** `MyContentGenerator`
 **Packages:** `mcg-*` for the unified launcher and Instagram, `mnp-*` for Manhua.
-**Revision:** 2026-12-18 (rev. 9) - Inline model download progress and completion.
+**Revision:** 2026-12-19 (rev. 12) - Shared studio interface.
 
 ### Unified application requirements
 
 - One `mcg-web serve` process serves a chooser at `/`, Instagram at `/instagram/` and the Manhua library at `/manhua/`. Manhua retains native routes including `/new`, `/settings` and `/runs`. Instagram routes in the sections below are relative to `/instagram`.
-- Both workflows install from this repository into one Python 3.13 environment. All source packages, prompts, templates, static assets and tests are local. The shared Codex client lives in `mcg_core`. Each workflow keeps its own validation and usage accounting.
+- Both workflows install from this repository into one Python 3.13 environment. All source packages, prompts, templates, static assets and tests are local. The shared Codex client lives in `mcg_core`. The Manhua adapter sends a strict copy of the response schema to Codex, including every nested property in the required fields. Each workflow keeps its own validation and usage accounting.
 - Manhua supports premise, outline, chapters, review, validation, editing, rendering, archive and recovery. Its supervisor owns the server lifespan. Both production managers must reject competing cross-workspace media jobs. Both use the same local AI root by default. Each workspace retains its own settings and logs.
 - Fresh migration starts with empty libraries. Exclude old stories, render outputs, job databases and credentials. Preserve the private protected-name list and selected local presets outside Git. No runtime path may depend on the source checkout.
 - Acceptance requires working navigation, independent storage, access to local assets and the writer CLIs, a no-spend story preflight, and regression checks for both workflows. Verify real rendering separately with installed models. See [Manhua engine reference](manhua/prd.md) for the original domain requirements. The sections below describe Instagram unless stated otherwise.
@@ -674,6 +674,9 @@ Shared by posts and reel cover/text frames. Lives in `mcg_core.layout` (metrics)
 - `kokoro-onnx` loads `C:\AI\kokoro\kokoro-v1.0.onnx` and `voices-v1.0.bin`, read-only, once per process. *Measured (M0): loads in ~1.5 s; 54 voices; `am_michael` at speed 0.95 speaks 148 wpm; synthesis runs on the CPU at roughly real time, in parallel with the GPU's image work.*
 - **One WAV per beat** (24 kHz mono), with `lead_in_ms` and `tail_out_ms` of silence. The beat's measured duration drives the timeline (§8.2).
 - **Text normalisation before speech, not on screen:** numbers to words, "&" to "and", and stripped emoji. The on-screen text stays as written. The VO text in `piece.json` is unchanged too: normalisation is applied to a copy, so the verbatim gate still compares against the original.
+- **Instagram background styles** groups simple backgrounds and AI-generated scenes. Show readable names, optional descriptions and suggested themes for built-in and custom presets. Keep IDs and workflows in an expandable section. This guide leaves automatic style selection unchanged.
+- **Voices** in Instagram Settings shows separate Instagram and Manhua selectors, current defaults and local playback controls. Manhua Settings also offers a Kokoro preview. Generate a temporary WAV using the selected workspace's model directory, speed and language. Reject unavailable voices. Playback must leave settings unchanged and use no paid service.
+- Saving one workspace must leave the other unchanged after reload. Instagram stores its local default in `.mcg/instagram-voice.txt` for new plans, preserving existing reel assignments and explicit config files. Saving Manhua from the shared selector activates Kokoro through the validated production settings file. Existing production snapshots remain unchanged.
 - `mcg-produce voices [--sample "text"]` lists the voices in `voices-v1.0.bin` and, with `--sample`, writes one WAV per voice into `.mcg/voices/` for auditioning. The default is `am_michael` (deep male, confirmed in Q2). `am_onyx`, `am_fenrir`, `bm_george` and `bm_lewis` are alternatives a batch or piece can choose (`--voice`).
 - Per-beat retry once on failure, then the reel fails with the beat named.
 
@@ -798,7 +801,7 @@ mcg-produce regen   --batch <b> --piece <id> (--slot <slot> [--prompt "…"] | -
 mcg-produce models  [--download KEY]     # inventory or one download
 mcg-produce voices  [--sample "text"]
 mcg-produce doctor  [--json]                                     # free; checks §2.1 and §2.3
-mcg-produce styles                                               # list presets and workflows
+mcg-produce styles [--json]                                      # list presets and workflows
 ```
 
 ### 11.3 Exit codes
@@ -812,6 +815,8 @@ As MyManhuaGenerator: 0 success, 1 a piece failed, 2 config, 3 dependency, 4 pro
 *Built (M4): `mcg-web serve`, port 8090, every screen below. Job records are JSON files under `.mcg/jobs/` (not SQLite). One run per batch and one `mcg-produce` run at a time server-wide. A POST with a foreign `Origin` is refused.* Same posture as `mnp-web`: FastAPI, server-rendered Jinja, loopback by default, runs `mcg-content` and `mcg-produce` as subprocesses, SSE progress, job index in SQLite, secrets redacted, no GET writes. Ported run backend (§4.4).
 
 ### 12.1 Screens
+
+The launcher, Instagram and Manhua use the same Manhua stylesheet for system light and dark themes, navigation, typography, panels, tables and form controls. Instagram adds styles for media previews and workflow-specific controls. Provide visible keyboard focus, a skip link and active navigation. Keep wide tables scrollable within the page on phones. Instagram Settings links directly to each section. The screen paths below are relative to the Instagram mount at `/instagram`.
 
 | Screen | What it does |
 | --- | --- |

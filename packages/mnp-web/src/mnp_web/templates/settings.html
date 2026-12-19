@@ -47,9 +47,17 @@
     {% if narration.voices %}
     <div class="field">
       <label for="voice">Kokoro voice</label>
+      {% if library_url == "/manhua/" %}<div data-narrator="/instagram/settings/voices/manhua">{% endif %}
       <select id="voice" name="voice">
         {% for v in narration.voices %}<option value="{{ v }}"{% if v == narration.voice %} selected{% endif %}>{{ v }}</option>{% endfor %}
       </select>
+      {% if library_url == "/manhua/" %}
+      <button type="button" data-listen>Preview</button>
+      <audio controls hidden aria-label="Manhua preview"></audio>
+      <div class="help" role="status" data-feedback></div>
+      </div>
+      <script src="/instagram/static/voices.js" defer></script>
+      {% endif %}
       <p class="help">Used when Kokoro is the active provider. The first letter is the accent (<code>a</code> American, <code>b</code> British), the second the voice (<code>f</code> female, <code>m</code> male).</p>
     </div>
     {% endif %}

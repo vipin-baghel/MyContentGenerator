@@ -4,52 +4,43 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>MyContentGenerator · Choose a workspace</title>
-<style>
-*{box-sizing:border-box}
-body{margin:auto;max-width:1120px;padding:0 5%;background:#f8f7f2;color:#1c2927;font:16px/1.5 "Segoe UI",sans-serif}
-header,footer{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:16px;padding:24px 0}
-header{border-bottom:1px solid #cccfc8}
-header strong{letter-spacing:-.5px;font-size:19px}
-a{color:inherit;text-underline-offset:5px}
-h1{font:normal clamp(38px,6vw,70px)/1.07 Georgia,serif;letter-spacing:-.04em;margin:10vh 0 6vh}
-section{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:22px}
-.card{border-radius:22px;padding:32px;text-decoration:none;display:flex;flex-direction:column;transition:transform .2s}
-.card:hover{transform:translateY(-4px)}
-a:focus-visible{outline:4px solid #2388bd;outline-offset:5px}
-.social{background:#f5d5be;color:#46221a}
-.story{background:#193f3c;color:#fbf3db}
-svg{height:140px;width:100%;margin:8px auto 28px}
-h2{font:normal 34px Georgia,serif;margin:0}
-p{max-width:35ch;margin:12px 0 34px}
-.card strong{margin-top:auto;border-top:1px solid currentColor;padding-top:18px;display:flex;justify-content:space-between}
-footer{font-size:14px;color:#435552}
-@media(prefers-reduced-motion:reduce){.card:hover{transform:none}}
-</style>
+<meta name="color-scheme" content="light dark">
+<link rel="stylesheet" href="/static/app.css">
+<link rel="stylesheet" href="/instagram/static/style.css">
 </head>
 <body>
-<header><strong>MyContentGenerator</strong><a href="/instagram/settings">Local models</a></header>
-<main>
+<a class="skip" href="#main">Skip to content</a>
+<header class="topbar">
+  <a class="brand" href="/"><span class="brand-mark" aria-hidden="true">M</span>MyContentGenerator</a>
+  <nav aria-label="Studio">
+    <a href="/" aria-current="page">Workspaces</a>
+    <a href="/instagram/settings">Local models</a>
+    <a href="/instagram/settings#voice-list">Voices</a>
+  </nav>
+</header>
+<main id="main" class="workspace-chooser">
 <h1>What would you like to create?</h1>
-<section aria-label="Workspaces">
-<a class="card social" href="/instagram/">
+<p class="lede">Choose a workspace to start something new or continue a project.</p>
+<section class="workspace-grid" aria-label="Workspaces">
+<a class="workspace panel" href="/instagram/">
 <svg aria-hidden="true" viewBox="0 0 280 140" fill="none" stroke="currentColor" stroke-width="2">
-<g transform="rotate(-11 115 70)"><rect x="54" y="14" width="110" height="115" rx="10" fill="#ffede1"/>
-<circle cx="83" cy="45" r="13" fill="#ec895f"/><path d="M55 101L93 66L126 95L163 55M69 112h65"/></g>
-<g transform="rotate(8 178 73)"><rect x="146" y="6" width="80" height="128" rx="12" fill="#cb5835"/>
-<path d="M177 52L200 69L177 86Z" fill="#fff6e6"/><path d="M170 121h32"/></g></svg>
+<g transform="rotate(-11 115 70)"><rect x="54" y="14" width="110" height="115" rx="10" fill="var(--accent-soft)"/>
+<circle cx="83" cy="45" r="13" fill="var(--accent)"/><path d="M55 101L93 66L126 95L163 55M69 112h65"/></g>
+<g transform="rotate(8 178 73)"><rect x="146" y="6" width="80" height="128" rx="12" fill="var(--accent)"/>
+<path d="M177 52L200 69L177 86Z" fill="var(--accent-fg)"/><path d="M170 121h32"/></g></svg>
 <h2>Instagram</h2><p>Turn a quote or theme into posts, carousels and narrated reels.</p>
 <strong>Open batches <span aria-hidden="true">↗</span></strong></a>
-<a class="card story" href="/manhua/">
+<a class="workspace panel" href="/manhua/">
 <svg aria-hidden="true" viewBox="0 0 280 140" fill="none" stroke="currentColor" stroke-width="2">
 <path d="M30 12H128L110 128H12Z M139 12H261L254 60H132Z M130 70H252L243 128H121Z"/>
-<circle cx="75" cy="51" r="21" fill="#e7b86b" stroke="none"/>
+<circle cx="75" cy="51" r="21" fill="var(--accent)" stroke="none"/>
 <path d="M18 106L58 68L74 88L97 55L115 90M149 29H241M146 42H209M139 122L180 86L205 108L222 91L244 114"/>
-<path d="M195 90Q198 73 228 76Q263 77 259 91Q257 104 224 102L208 112L210 101Q193 100 195 90" fill="#fbf3db"/>
-<path d="M212 89h28" stroke="#193f3c"/></svg>
+<path d="M195 90Q198 73 228 76Q263 77 259 91Q257 104 224 102L208 112L210 101Q193 100 195 90" fill="var(--surface)"/>
+<path d="M212 89h28" stroke="currentColor"/></svg>
 <h2>Manhua</h2><p>Develop a premise into a cast, story arcs and illustrated video chapters.</p>
 <strong>Open stories <span aria-hidden="true">↗</span></strong></a>
 </section>
 </main>
-<footer><span>Instagram <a href="/instagram/jobs">Runs</a> · <a href="/instagram/settings">Settings</a></span>
+<footer class="footer studio-links"><span>Instagram <a href="/instagram/jobs">Runs</a> · <a href="/instagram/settings">Settings</a></span>
 <span>Manhua <a href="/runs">Runs</a> · <a href="/settings">Settings</a></span></footer>
 </body></html>

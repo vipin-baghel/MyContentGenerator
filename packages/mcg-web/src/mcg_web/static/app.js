@@ -4,7 +4,12 @@ document.addEventListener("DOMContentLoaded", () => {
   document.querySelectorAll("[data-tabs]").forEach((tabs) => {
     const panels = document.querySelectorAll("[data-panel]");
     const show = (name) => {
-      tabs.querySelectorAll(".tab").forEach((t) => t.classList.toggle("active", t.dataset.tab === name));
+      if (![...panels].some(panel => panel.dataset.panel === name)) return;
+      tabs.querySelectorAll(".tab").forEach(t => {
+        const active = t.dataset.tab === name;
+        t.classList.toggle("active", active);
+        t.setAttribute("aria-pressed", String(active));
+      });
       panels.forEach((p) => (p.hidden = p.dataset.panel !== name));
     };
     tabs.querySelectorAll(".tab").forEach((t) => t.addEventListener("click", () => show(t.dataset.tab)));

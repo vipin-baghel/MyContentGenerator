@@ -3,9 +3,8 @@
 Server-rendered pages over the two programs. Every action is an
 `mcg-content` / `mcg-produce` command, run as a subprocess (`jobs`); this
 module imports `mcg_core` and neither half. Pages only read; POSTs act.
-The one thing the web writes itself is an operator's edit to a piece's
-words (never its locked quote) through the `mcg_core` contract, after
-which the gates are re-run by `mcg-content gates`.
+The web saves local preferences and edits piece text through mcg_core.
+Edits preserve the locked quote and rerun `mcg-content gates`.
 """
 
 from __future__ import annotations
@@ -13,19 +12,30 @@ from __future__ import annotations
 import asyncio
 import json
 import re
+import subprocess
 import time
 from collections.abc import Callable
+from dataclasses import dataclass
 from datetime import date
 from pathlib import Path
+from tempfile import TemporaryDirectory
+from threading import Lock
 from urllib.parse import quote, urlparse
 
 from fastapi import FastAPI, Form, HTTPException, Request
-from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse, StreamingResponse
+from fastapi.responses import (
+    FileResponse,
+    HTMLResponse,
+    RedirectResponse,
+    Response,
+    StreamingResponse,
+)
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
 from mcg_core import gates, text
-from mcg_core.config import load_config, local_ai_dir
+from mcg_core.config import VOICE_FILE, kokoro_dir, load_config, local_ai_dir
+from mcg_core.infra.files import write_text
 from mcg_core.model_root import save_root
 from mcg_core.models.piece import Edit, piece_path, read_piece, write_piece
 from mcg_web.jobs import JobManager, JobRefused, run_now
@@ -33,6 +43,17 @@ from mcg_web.library import Library, safe_name
 
 HERE = Path(__file__).parent
 CACHE_S = 30.0
+
+
+@dataclass
+class Narrator:
+    name: str
+    provider: str
+    voice: str
+    speed: float
+    lang: str
+    directory: Path
+    save: Callable[[str], None]
 
 
 class Settings:
@@ -46,12 +67,19 @@ def create_app(
     settings: Settings,
     *,
     prefix: str = "",
+    manhua: Callable[[], Narrator | None] | None = None,
     shared_models: Callable[[], set[Path]] = set,
     root_changed: Callable[[Path], None] | None = None,
 ) -> FastAPI:
     settings.batches_root.mkdir(parents=True, exist_ok=True)
     app = FastAPI(title="MyContentGenerator", docs_url=None, redoc_url=None, openapi_url=None)
-    app.mount("/static", StaticFiles(directory=HERE / "static"), name="static")
+    app.mount(
+        "/static",
+        StaticFiles(
+            directory=HERE / "static", packages=[("mnp_web", "static")] if not prefix else []
+        ),
+        name="static",
+    )
     templates = Jinja2Templates(directory=HERE / "templates")
     templates.env.globals["prefix"] = prefix
     library = Library(settings.batches_root)
@@ -78,6 +106,10 @@ def create_app(
         context.setdefault("msg", request.query_params.get("msg", ""))
         context.setdefault("err", request.query_params.get("err", ""))
         context["running"] = jobs.active()
+        screen = name.removesuffix(".html")
+        context["screen"] = {"batch": "library", "piece": "library", "job": "jobs"}.get(
+            screen, screen
+        )
         return templates.TemplateResponse(request, name, context)
 
     def back(url: str, *, msg: str = "", err: str = "") -> RedirectResponse:
@@ -112,12 +144,88 @@ def create_app(
 
         return cached("providers", make)
 
-    def voices() -> list[str]:
-        def make():
-            code, out = run_now("mcg-produce", ["voices"], settings.cwd)
-            return [ln.split()[0] for ln in out.splitlines() if ln.strip()] if code == 0 else []
+    def narrator(target: str) -> Narrator | None:
+        if target == "manhua" and manhua:
+            return manhua()
+        if target != "instagram":
+            raise HTTPException(404, "Unknown workspace")
+        config = load_config(cwd=settings.cwd)
+        tts = config.tts
+        return Narrator(
+            "Instagram",
+            "kokoro",
+            tts.voice,
+            tts.speed,
+            tts.lang,
+            kokoro_dir(config),
+            lambda voice: write_text(settings.cwd / VOICE_FILE, voice),
+        )
 
-        return cached("voices", make)
+    def voices(directory: Path | None = None) -> list[str]:
+        default = kokoro_dir(load_config(cwd=settings.cwd))
+        directory = directory or default
+
+        def make():
+            args = ["voices"]
+            if directory != default:
+                args.extend(["--model-dir", str(directory)])
+            code, out = run_now("mcg-produce", args, settings.cwd)
+            return (
+                re.findall(r"(?m)^\s*([a-z][fm]_\w+)(?: +\(default\))? *$", out)
+                if code == 0
+                else []
+            )
+
+        return cached(f"voices:{directory}", make)
+
+    preview_lock = Lock()
+
+    @app.post("/settings/voices/{target}/{action}")
+    def voice_action(target: str, action: str, voice: str = Form(...)):
+        profile = narrator(target)
+        if not profile:
+            raise HTTPException(503, "Check Manhua narration settings.")
+        if voice not in voices(profile.directory):
+            raise HTTPException(400, "Voice unavailable. Check the Kokoro files and refresh.")
+        if action == "save":
+            try:
+                profile.save(voice)
+            except (OSError, ValueError) as exc:
+                raise HTTPException(
+                    400, "Could not save. Check the workspace settings."
+                ) from exc
+            return {"voice": voice}
+        if action != "preview":
+            raise HTTPException(404, "Unknown action")
+        sample = (
+            "A small change today can make tomorrow a little easier."
+            if target == "instagram"
+            else "As the last train left the valley, a light appeared beyond the mountains."
+        )
+        with preview_lock, TemporaryDirectory() as folder:
+            path = Path(folder) / "sample.wav"
+            args = [
+                "voices",
+                "--preview",
+                voice,
+                "--sample",
+                sample,
+                "--output",
+                str(path),
+                "--model-dir",
+                str(profile.directory),
+                "--speed",
+                str(profile.speed),
+                "--lang",
+                profile.lang,
+            ]
+            try:
+                code, _ = run_now("mcg-produce", args, settings.cwd)
+            except subprocess.TimeoutExpired as exc:
+                raise HTTPException(504, "Preview timed out. Try again.") from exc
+            if code or not path.is_file():
+                raise HTTPException(503, "Preview failed. Check Kokoro under Local models.")
+            return Response(path.read_bytes(), media_type="audio/wav")
 
     def start(program: str, args: list[str], *, batch: str, label: str, then: str):
         try:
@@ -492,7 +600,7 @@ def create_app(
                 root = save_root(settings.cwd, folder)
             except (ValueError, OSError) as exc:
                 return back("/settings", err=str(exc))
-            cache.pop("voices", None)
+            cache.clear()
             if root_changed:
                 root_changed(root)
         return back("/settings", msg="Model folder saved. Existing files were left in place.")
@@ -559,8 +667,18 @@ def create_app(
                     and "kokoro" not in groups
                 )
             ]
-        cache.pop("voices", None)
-        code, styles_out = run_now("mcg-produce", ["styles"], settings.cwd)
+        for key in list(cache):
+            if key.startswith("voices:"):
+                cache.pop(key, None)
+        speakers = {}
+        for target in ["instagram", "manhua"] if manhua else ["instagram"]:
+            profile = narrator(target)
+            speakers[target] = (profile, voices(profile.directory) if profile else [])
+        code, styles_out = run_now("mcg-produce", ["styles", "--json"], settings.cwd)
+        try:
+            styles = json.loads(styles_out) if code == 0 else None
+        except json.JSONDecodeError:
+            styles = None
         return page(
             request,
             "settings.html",
@@ -569,8 +687,8 @@ def create_app(
             models=models,
             checks=checks,
             providers=providers(),
-            voices=voices(),
-            styles=styles_out if code == 0 else "",
+            speakers=speakers,
+            styles=styles,
             root=settings.batches_root,
             cwd=settings.cwd,
         )

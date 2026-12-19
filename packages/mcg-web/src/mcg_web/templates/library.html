@@ -1,11 +1,20 @@
 {% extends "base.html" %}
+{% block title %}Instagram library &middot; MyContentGenerator{% endblock %}
 {% block content %}
-<div class="head-row">
-  <h1>Library</h1>
+<div class="page-head">
+  <div><h1>Instagram library</h1>
+    <p class="lede">Manage your batches of posts, carousels and reels.</p></div>
   <a class="button primary" href="{{ prefix }}/new">+ New batch</a>
 </div>
 {% if not batches %}
-  <p class="empty">No batches yet. <a href="{{ prefix }}/new">Start one</a> with your own quotes or with suggestions.</p>
+  <section class="panel">
+    <h2>No batches yet</h2>
+    <p class="muted">Start with your own quotes or let a writer suggest a few around a theme.</p>
+    <div class="actions">
+      <a class="button" href="{{ prefix }}/new">Use my quotes</a>
+      <a class="button" href="{{ prefix }}/new?tab=suggested">Get suggestions</a>
+    </div>
+  </section>
 {% endif %}
 <div class="grid cards">
   {% for b in batches %}

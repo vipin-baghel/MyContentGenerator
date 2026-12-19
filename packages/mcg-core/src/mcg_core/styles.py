@@ -54,6 +54,7 @@ class StylePreset(BaseModel):
 
     id: str
     label: str
+    description: str = ""
     kind: Literal["diffusion", "gradient"] = "diffusion"
     prompt: str = "{subject}"
     negative: str = ""

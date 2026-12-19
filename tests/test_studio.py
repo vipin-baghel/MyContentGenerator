@@ -25,6 +25,8 @@ def studio(tmp_path, monkeypatch):
 def test_navigation(studio):
     home = studio.get("/")
     assert home.status_code == 200
+    assert 'href="/static/app.css"' in home.text and 'class="topbar"' in home.text
+    assert 'href="/instagram/" aria-current="page"' in studio.get("/instagram/").text
     assert 'href="/instagram/"' in home.text and 'href="/manhua/"' in home.text
     assert 'href="/instagram/new"' in studio.get("/instagram/").text
     assert studio.get("/instagram/static/style.css").status_code == 200
@@ -58,6 +60,31 @@ def test_shared_production_guard(studio, monkeypatch, tmp_path):
     monkeypatch.setattr(jobs, "active", lambda: [SimpleNamespace(program="mcg-produce")])
     with pytest.raises(ProgramMissing, match="Instagram"):
         supervisor.submit("produce", [], bundle=tmp_path, request={}, program=["stub"])
+
+
+def test_codex_story_schema():
+    from mnp_story.models import StoryBible
+    from mnp_story.providers.llm.codex_cli import _strict_schema
+    from mnp_story.schemas import json_schema_for
+
+    original = json_schema_for(StoryBible)
+    strict = _strict_schema(original)
+    assert "schema_version" in strict["required"]
+    assert "default" in original["properties"]["schema_version"]
+
+    def check(node):
+        assert "default" not in node
+        if node.get("type") == "object":
+            assert node["additionalProperties"] is False
+            assert node["required"] == list(node["properties"])
+            for child in node["properties"].values():
+                check(child)
+        if "items" in node:
+            check(node["items"])
+        for option in node.get("anyOf", []):
+            check(option)
+
+    check(strict)
 
 
 def test_story_codex(monkeypatch):
@@ -172,3 +199,37 @@ def test_model_folder(studio, tmp_path, monkeypatch):
     )
     assert "err=" in studio.post(url, data={"folder": str(tmp_path)}).headers["location"]
     assert saved_root() == root and voice.read_bytes() == b"old"
+
+
+def test_voice_defaults_and_previews_are_independent(studio, monkeypatch, tmp_path):
+    from pathlib import Path
+
+    from mnp_web.produce_settings import read_settings
+
+    from mcg_core.config import load_config
+
+    def run(program, args, cwd):
+        assert program == "mcg-produce" and args[0] == "voices"
+        if "--preview" not in args:
+            return 0, "  am_michael  (default)\n  af_bella\n  bm_george\n"
+        Path(args[args.index("--output") + 1]).write_bytes(args[2].encode())
+        return 0, ""
+
+    monkeypatch.setattr("mcg_web.app.run_now", run)
+    root = "/instagram/settings/voices/"
+    folder = tmp_path / ".mnp-web"
+    for target, voice in (("instagram", "af_bella"), ("manhua", "bm_george")):
+        url = root + target
+        response = studio.post(url + "/preview", data={"voice": voice})
+        assert response.headers["content-type"] == "audio/wav"
+        assert response.content == voice.encode()
+        assert studio.post(url + "/save", data={"voice": "../bad"}).status_code == 400
+    assert load_config().tts.voice == "am_michael"
+    assert not read_settings(folder)
+    assert studio.post(root + "instagram/save", data={"voice": "af_bella"}).is_success
+    assert not read_settings(folder)
+    assert studio.post(root + "manhua/save", data={"voice": "bm_george"}).is_success
+    assert load_config().tts.voice == "af_bella"
+    tts = read_settings(folder)["tts"]
+    assert tts["provider"] == "kokoro"
+    assert tts["kokoro"]["voice"] == "bm_george"

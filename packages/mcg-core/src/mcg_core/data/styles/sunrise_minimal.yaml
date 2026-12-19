@@ -1,4 +1,5 @@
 id: sunrise_minimal
+description: A soft pastel sky leaves plenty of space around the quote.
 label: Minimal sunrise
 prompt: >-
   {subject}, minimal composition, soft sunrise light, pastel sky, lots of

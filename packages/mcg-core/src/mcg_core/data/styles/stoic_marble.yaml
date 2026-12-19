@@ -1,4 +1,5 @@
 id: stoic_marble
+description: Light and shadow bring out the details of a marble statue.
 label: Stoic marble
 prompt: >-
   {subject}, classical marble statue, dramatic chiaroscuro lighting, dark

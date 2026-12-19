@@ -21,13 +21,14 @@
 {% endmacro %}
 {% block content %}
 <h1>New batch</h1>
+<p class="lede">Choose where your quotes come from, then select the Instagram formats to create.</p>
 <div class="tabs" data-tabs>
-  <button type="button" class="tab active" data-tab="provided">My own quotes</button>
-  <button type="button" class="tab" data-tab="suggested">Suggest quotes for me</button>
+  <button type="button" class="tab active" aria-pressed="true" data-tab="provided">My own quotes</button>
+  <button type="button" class="tab" aria-pressed="false" data-tab="suggested">Suggest quotes for me</button>
 </div>
 
 <section class="panel" data-panel="provided">
-  <p class="lead">Type or paste the exact quotes, one per line. Each is locked as typed: it appears word for
+  <p class="lede">Type or paste the exact quotes, one per line. Each is locked as typed: it appears word for
     word in the image, the reel's text and the voiceover. End a line with <code>— Name</code> to show an attribution.</p>
   <form method="post" action="{{ prefix }}/new/provided" class="stack">
     <label>Quotes
@@ -40,7 +41,7 @@ The pain of discipline weighs ounces; the pain of regret weighs tons — Jim Roh
 </section>
 
 <section class="panel" data-panel="suggested" hidden>
-  <p class="lead">Claude or Antigravity writes candidate quotes for a theme. You pick (and can edit) the ones to make.
+  <p class="lede">Your selected writer suggests quotes for a theme. You pick (and can edit) the ones to make.
     Suggested lines are never attributed to anyone.</p>
   <form method="post" action="{{ prefix }}/new/suggested" class="stack">
     <label>Theme <input type="text" name="theme" required placeholder="discipline over motivation"></label>
@@ -53,7 +54,7 @@ The pain of discipline weighs ounces; the pain of regret weighs tons — Jim Roh
     <fieldset class="backends">
       <legend>Written by</legend>
       {% for p in providers %}
-      <label class="check backend">
+      <label class="check backend-option">
         <input type="radio" name="provider" value="{{ p.name }}" {% if p.default %}checked{% endif %} {% if not p.ready %}disabled{% endif %}>
         <strong>{{ p.label }}</strong>
         <span class="hint">{{ "ready" if p.ready else p.detail }} · bills {{ p.bills }}</span>

@@ -24,6 +24,7 @@ from mcg_core.infra.errors import ConfigError
 from mcg_core.model_root import saved_root
 
 #: Searched in the working directory when no `--config` is given.
+VOICE_FILE = Path(".mcg/instagram-voice.txt")
 DEFAULT_CONFIG_FILE = Path("config") / "mcg.yaml"
 
 #: Reels are always under a minute (operator decision, PRD 8.2).
@@ -244,6 +245,9 @@ def load_config(path: str | Path | None = None, *, cwd: Path | None = None) -> C
     if path is None:
         candidate = (cwd or Path.cwd()) / DEFAULT_CONFIG_FILE
         config = load_config(candidate) if candidate.is_file() else Config()
+        preference = (cwd or Path.cwd()) / VOICE_FILE
+        if preference.is_file():
+            config.tts.voice = preference.read_text(encoding="utf8").strip() or config.tts.voice
         root = saved_root(cwd)
         if root:
             config.paths.local_ai_dir = str(root)
